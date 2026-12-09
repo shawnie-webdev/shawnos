@@ -1,40 +1,41 @@
-/* ShawnOS ProcMgr (Process Manager) */
-
+/* ShawnOS ProcMgr (Process Manager)
+ * Freestanding implementation: no hosted C++ standard library required.
+ */
 #pragma once
 
 #include <stdint.h>
-#include <vector>
-#include <string>
 
-class MemoryRange {
-public:
-    uint32_t start = 0;
-    uint32_t end = 0;
+constexpr uint32_t PROCESS_NAME_MAX = 63u;
+
+struct MemoryRange {
+    uint32_t start;
+    uint32_t end;
 };
 
-enum class ProcessState {
+enum class ProcessState : uint8_t {
     Ready,
     Running,
     Blocked,
     Terminated
 };
 
-class Process {
-public:
-    uint32_t pid = 0;
-    std::string name;
+struct Process {
+    uint32_t pid;
+    char name[PROCESS_NAME_MAX + 1u];
     MemoryRange memrange;
-    ProcessState state = ProcessState::Ready;
+    ProcessState state;
+    Process* next;
 };
 
 class ProcessManager {
 public:
-    std::vector<Process> processList;
+    Process* processList;
+    uint32_t nextPID;
 
-    uint32_t nextPID = 1;
+    ProcessManager();
 
     void initialize();
-    uint32_t createProcess(const std::string& name);
+    uint32_t createProcess(const char* name);
     bool terminateProcess(uint32_t pid);
     Process* getProcess(uint32_t pid);
 };
