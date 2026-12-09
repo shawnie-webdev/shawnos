@@ -115,7 +115,15 @@ run_qemu() {
     fi
 
     echo "[RUN] Starting ShawnOS..."
-    qemu-system-i386 -cdrom build/shawnos.iso -m 128M -boot d
+    qemu_args=(-cdrom build/shawnos.iso -m 128M -boot d)
+
+    # Optional primary-master IDE disk for ATA-PIO / FAT32 testing.
+    if [ -f shawnos-disk.img ]; then
+        qemu_args+=(-drive file=shawnos-disk.img,format=raw,if=ide,index=0)
+        echo "[DISK] Attached shawnos-disk.img as primary IDE master."
+    fi
+
+    qemu-system-i386 "${qemu_args[@]}"
 }
 
 case "${1:-}" in
