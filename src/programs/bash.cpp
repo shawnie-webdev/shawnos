@@ -88,6 +88,7 @@ void commandHelp() {
     printLine("  echo \"text\" > <file>  Write text to a file");
     printLine("  shutdown         Power off using ACPI");
     printLine("  reboot           Restart using ACPI");
+    printLine("  spm              Shawn's Package Manager");
     printLine("  exit             Return from the shell");
 }
 
@@ -166,6 +167,115 @@ void commandEcho(const char* args) {
 }
 }
 
+void processCommand(String& command, const char*& cursor) {
+    if (command.equals("help")) {
+        commandHelp();
+    } else if (command.equals("clear")) {
+        Terminal::clear();
+    } else if (command.equals("exit")) {
+        printLine("Leaving ShawnOS shell.");
+        return;
+    } else if (command.equals("shutdown")) {
+        printLine("ShawnOS: requesting ACPI shutdown...");
+        if (!Drivers::ACPI::shutdown())
+            printLine("shutdown: ACPI shutdown unavailable or not configured.");
+    } else if (command.equals("reboot")) {
+        printLine("ShawnOS: requesting system reboot...");
+        if (!Drivers::ACPI::reboot())
+            printLine("reboot: ACPI reset unavailable; reboot request failed.");
+    } else if (command.equals("mount")) {
+        if (Drivers::FAT32::FileSystem::mount())
+            printLine("FAT32 mounted.");
+        else
+            printLine("mount: failed (check the attached FAT32 disk).");
+    } else if (command.equals("ls")) {
+        String path;
+        if (!readToken(cursor, path))
+            commandList("/");
+        else
+            commandList(path.c_str());
+    } else if (command.equals("touch")) {
+        String path;
+        if (!readToken(cursor, path))
+            printLine("usage: touch <file>");
+        else if (Drivers::FAT32::FileSystem::createFile(path.c_str()))
+            printLine("File created.");
+        else
+            printLine("touch: could not create file.");
+    } else if (command.equals("mkdir")) {
+        String path;
+        if (!readToken(cursor, path))
+            printLine("usage: mkdir <directory>");
+        else if (Drivers::FAT32::FileSystem::makeDirectory(path.c_str()))
+            printLine("Directory created.");
+        else
+            printLine("mkdir: could not create directory.");
+    } else if (command.equals("rm")) {
+        String path;
+        if (!readToken(cursor, path))
+            printLine("usage: rm <file>");
+        else if (Drivers::FAT32::FileSystem::removeFile(path.c_str()))
+            printLine("File removed.");
+        else
+            printLine("rm: could not remove file.");
+    } else if (command.equals("rmdir")) {
+        String path;
+        if (!readToken(cursor, path))
+            printLine("usage: rmdir <directory>");
+        else if (Drivers::FAT32::FileSystem::removeDirectory(path.c_str()))
+            printLine("Directory removed.");
+        else
+            printLine("rmdir: could not remove directory.");
+    } else if (command.equals("cat")) {
+        String path;
+        if (!readToken(cursor, path)) {
+            printLine("usage: cat <file>");
+        } else {
+            uint8_t buffer[1024];
+            int amount = Drivers::FAT32::FileSystem::readFile(
+                path.c_str(), buffer, sizeof(buffer) - 1);
+            if (amount < 0) {
+                printLine("cat: could not read file.");
+            } else {
+                buffer[amount] = 0;
+                Terminal::write(reinterpret_cast<const char*>(buffer));
+                Terminal::write('\n');
+            }
+        }
+    } else if (command.equals("echo")) {
+        commandEcho(cursor);
+    } else if (command.equals("spm")) {
+        String path;
+        uint8_t buffer[1024];
+        if (!readToken(cursor, path)) {
+            printLine("usage: spm <file> ");
+        } else {
+            int amount = Drivers::FAT32::FileSystem::readFile(
+              path.c_str(), buffer, sizeof(buffer) - 1);
+
+            if (amount < 0) {
+                printLine("spm: could not read file.");
+            } else {
+                buffer[amount] = 0;
+                const char* source = reinterpret_cast<const char*>(buffer);
+                String text;
+
+                for (uint32_t i = 0; i < sizeof(buffer); ++i) {
+                    text.push(source[i]);
+                    if (source[i] == '\n') {
+                        processCommand(text);
+                        String text;
+                    }
+                }
+            }
+        }
+    } else {
+        Terminal::write("sh: command not found: ");
+        Terminal::write(command.c_str());
+        Terminal::write('\n');
+    }
+}
+
 extern "C" void bashvga_entry() {
     printLine("ShawnOS shell");
     printLine("Type 'help' for available commands.");
@@ -181,90 +291,10 @@ extern "C" void bashvga_entry() {
 
         const char* cursor = line.c_str();
         String command;
+
         if (!readToken(cursor, command))
             continue;
 
-        if (command.equals("help")) {
-            commandHelp();
-        } else if (command.equals("clear")) {
-            for (unsigned int i = 0; i < 25; ++i)
-                Terminal::write('\n');
-        } else if (command.equals("exit")) {
-            printLine("Leaving ShawnOS shell.");
-            return;
-        } else if (command.equals("shutdown")) {
-            printLine("ShawnOS: requesting ACPI shutdown...");
-            if (!Drivers::ACPI::shutdown())
-                printLine("shutdown: ACPI shutdown unavailable or not configured.");
-        } else if (command.equals("reboot")) {
-            printLine("ShawnOS: requesting system reboot...");
-            if (!Drivers::ACPI::reboot())
-                printLine("reboot: ACPI reset unavailable; reboot request failed.");
-        } else if (command.equals("mount")) {
-            if (Drivers::FAT32::FileSystem::mount())
-                printLine("FAT32 mounted.");
-            else
-                printLine("mount: failed (check the attached FAT32 disk).");
-        } else if (command.equals("ls")) {
-            String path;
-            if (!readToken(cursor, path))
-                commandList("/");
-            else
-                commandList(path.c_str());
-        } else if (command.equals("touch")) {
-            String path;
-            if (!readToken(cursor, path))
-                printLine("usage: touch <file>");
-            else if (Drivers::FAT32::FileSystem::createFile(path.c_str()))
-                printLine("File created.");
-            else
-                printLine("touch: could not create file.");
-        } else if (command.equals("mkdir")) {
-            String path;
-            if (!readToken(cursor, path))
-                printLine("usage: mkdir <directory>");
-            else if (Drivers::FAT32::FileSystem::makeDirectory(path.c_str()))
-                printLine("Directory created.");
-            else
-                printLine("mkdir: could not create directory.");
-        } else if (command.equals("rm")) {
-            String path;
-            if (!readToken(cursor, path))
-                printLine("usage: rm <file>");
-            else if (Drivers::FAT32::FileSystem::removeFile(path.c_str()))
-                printLine("File removed.");
-            else
-                printLine("rm: could not remove file.");
-        } else if (command.equals("rmdir")) {
-            String path;
-            if (!readToken(cursor, path))
-                printLine("usage: rmdir <directory>");
-            else if (Drivers::FAT32::FileSystem::removeDirectory(path.c_str()))
-                printLine("Directory removed.");
-            else
-                printLine("rmdir: could not remove directory.");
-        } else if (command.equals("cat")) {
-            String path;
-            if (!readToken(cursor, path)) {
-                printLine("usage: cat <file>");
-            } else {
-                uint8_t buffer[1024];
-                int amount = Drivers::FAT32::FileSystem::readFile(
-                    path.c_str(), buffer, sizeof(buffer) - 1);
-                if (amount < 0) {
-                    printLine("cat: could not read file.");
-                } else {
-                    buffer[amount] = 0;
-                    Terminal::write(reinterpret_cast<const char*>(buffer));
-                    Terminal::write('\n');
-                }
-            }
-        } else if (command.equals("echo")) {
-            commandEcho(cursor);
-        } else {
-            Terminal::write("sh: command not found: ");
-            Terminal::write(command.c_str());
-            Terminal::write('\n');
-        }
-    }
+        processCommand(command, cursor);
+    };
 }

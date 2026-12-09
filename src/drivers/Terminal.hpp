@@ -7,4 +7,5 @@ public:
     static void write(int number);
 
     static void setCursor(int x, int y);
+    static void clear();
 };

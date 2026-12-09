@@ -119,3 +119,10 @@ void Terminal::setCursor(int x, int y) {
     cursor = static_cast<uint16_t>(y * VGA_WIDTH + x);
     updateHardwareCursor();
 }
+
+void Terminal::clear() {
+    for (uint16_t i = 0; i < VGA_SIZE; ++i) {
+        VGA[i] = 0;
+    }
+    Terminal::setCursor(0, 0);
+}
