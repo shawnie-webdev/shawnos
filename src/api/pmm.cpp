@@ -74,6 +74,8 @@ namespace {
             last = MAX_PAGES;
 
         for (uint32_t page = first; page < last; ++page) {
+            if (!bitGet(usableBitmap, page))
+                ++managedPages;
             bitSet(usableBitmap, page);
             if (bitGet(usedBitmap, page)) {
                 bitClear(usedBitmap, page);
@@ -191,7 +193,6 @@ namespace PMM {
             }
         }
 
-        managedPages = MAX_PAGES;
         return true;
     }
 
