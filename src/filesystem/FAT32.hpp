@@ -16,6 +16,8 @@ namespace FAT32 {
         static bool isMounted();
         static bool createFile(const char* path);
         static bool writeFile(const char* path, const uint8_t* data, uint32_t size);
+        // Returns bytes read, -1 on I/O/not-found/invalid input, or -2 when
+        // the destination buffer is too small (no truncated data is returned).
         static int readFile(const char* path, uint8_t* buffer, uint32_t capacity);
         static bool removeFile(const char* path);
         static bool makeDirectory(const char* path);
