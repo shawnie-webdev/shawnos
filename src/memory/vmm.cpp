@@ -70,6 +70,9 @@ namespace VMM {
             return false;
         }
 
+        if ((flags & PAGE_USER) != 0)
+            pageDirectory[directoryIndex] |= PAGE_USER;
+
         pageTables[directoryIndex][tableIndex] =
             (physicalAddress & 0xFFFFF000u) |
             (flags & 0xFFFu) | PAGE_PRESENT;
