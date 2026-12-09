@@ -73,14 +73,14 @@ gdt_descriptor:
     dd gdt_start
 
 section .bss
-align 4
+alignb 4
 
 boot_magic:
     resd 1
 boot_info:
     resd 1
 
-align 16
+alignb 16
 stack_bottom:
     resb 16384
 stack_top:
