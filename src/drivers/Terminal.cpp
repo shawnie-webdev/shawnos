@@ -13,8 +13,13 @@ void Terminal::write(char c) {
 
     if (cursor >= 80 * 25)
         cursor = 0;
+    if (c == '\b' && cursor > 0) {
+        cursor--;
+        VGA[cursor] = (0x0F << 8) | ' ';
+        return;
+    }
 
-    VGA[cursor++] = (0x0F << 8) | (unsigned char)c;
+    VGA[cursor++] = (0x0F << 8) | static_cast<unsigned char>(c);
 }
 
 void Terminal::write(const char* text) {
