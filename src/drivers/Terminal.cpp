@@ -1,4 +1,4 @@
-#include "Terminal/Terminal.hpp"
+#include "Terminal.hpp"
 
 static volatile unsigned short* VGA =
     (unsigned short*)0xB8000;
@@ -6,7 +6,15 @@ static volatile unsigned short* VGA =
 static unsigned int cursor = 0;
 
 void Terminal::write(char c) {
-    VGA[cursor++] = (0x0F << 8) | c;
+    if (c == '\n') {
+        cursor = ((cursor / 80) + 1) * 80;
+        return;
+    }
+
+    if (cursor >= 80 * 25)
+        cursor = 0;
+
+    VGA[cursor++] = (0x0F << 8) | (unsigned char)c;
 }
 
 void Terminal::write(const char* text) {
@@ -18,13 +26,18 @@ void Terminal::write(const char* text) {
 void Terminal::write(int number) {
     if (number < 0) {
         write('-');
-        number = -number;
+        // Avoid signed overflow for INT_MIN.
+        unsigned int magnitude = 0u - static_cast<unsigned int>(number);
+        if (magnitude >= 10)
+            write(static_cast<int>(magnitude / 10));
+        write(static_cast<char>('0' + magnitude % 10));
+        return;
     }
 
     if (number >= 10)
         write(number / 10);
 
-    write('0' + number % 10);
+    write(static_cast<char>('0' + number % 10));
 }
 
 void Terminal::setCursor(int x, int y) {
