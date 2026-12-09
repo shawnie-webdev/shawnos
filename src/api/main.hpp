@@ -2,8 +2,7 @@
 
 #include "../drivers/main.hpp"
 
-class ShawnAPI {
-public:
+namespace ShawnAPI {
     class Drivers {
     public:
         using Driver = ::Driver;
