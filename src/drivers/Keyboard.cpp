@@ -1,25 +1,32 @@
-#include "keyboard.hpp"
+#include "Keyboard.hpp"
 
-static inline uint8_t inb(uint16_t port) {
-    uint8_t value;
+namespace {
+    constexpr uint16_t DATA_PORT = 0x60;
+    constexpr uint16_t STATUS_PORT = 0x64;
+    constexpr uint8_t OUTPUT_BUFFER_FULL = 0x01;
 
-    asm volatile (
-        "inb %1, %0"
-        : "=a"(value)
-        : "Nd"(port)
-    );
-
-    return value;
+    inline uint8_t inb(uint16_t port) {
+        uint8_t value;
+        asm volatile ("inb %1, %0" : "=a"(value) : "Nd"(port));
+        return value;
+    }
 }
 
 void Drivers::Keyboard::initialize() {
-    // PS/2 keyboard initialization can be added here.
+    // Drain stale bytes with a bounded loop; do not wait indefinitely.
+    for (unsigned int i = 0; i < 32; ++i) {
+        if ((inb(STATUS_PORT) & OUTPUT_BUFFER_FULL) == 0)
+            break;
+        (void)inb(DATA_PORT);
+    }
 }
 
 bool Drivers::Keyboard::available() {
-    return (inb(0x64) & 1) != 0;
+    return (inb(STATUS_PORT) & OUTPUT_BUFFER_FULL) != 0;
 }
 
 uint8_t Drivers::Keyboard::readScancode() {
-    return inb(0x60);
+    if (!available())
+        return 0;
+    return inb(DATA_PORT);
 }
