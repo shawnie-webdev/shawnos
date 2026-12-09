@@ -178,6 +178,26 @@ namespace VMM {
 
         table[ptIndex] = 0;
         invalidatePage(virtualAddress);
+
+        // Reclaim dynamically allocated page tables once their last mapping
+        // disappears. The first 32 tables are permanent identity-map tables.
+        if (pdIndex >= STATIC_TABLE_COUNT) {
+            bool empty = true;
+            for (uint32_t i = 0; i < PAGE_ENTRIES; ++i) {
+                if ((table[i] & PAGE_PRESENT) != 0) {
+                    empty = false;
+                    break;
+                }
+            }
+
+            if (empty) {
+                const uint32_t tableFrame = directoryEntry & ADDRESS_MASK;
+                pageDirectory[pdIndex] = 0;
+                asm volatile("mov %%cr3, %%eax; mov %%eax, %%cr3"
+                             : : : "eax", "memory");
+                PMM::freePage(tableFrame);
+            }
+        }
         return true;
     }
 
