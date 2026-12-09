@@ -43,6 +43,7 @@ _start:
     rep stosw
 
     ; Enter the C++ kernel.
+    push ebx ; memory map cool cool =D
     call kernel_entry
 
 .halt:
