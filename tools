@@ -38,6 +38,8 @@ link_kernel() {
 
         echo "[CC] $file"
         gcc -m32 \
+            -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
+            -fno-tree-vectorize -fno-tree-slp-vectorize \
             -std=gnu11 \
             -ffreestanding \
             -fno-pie -fno-pic \
@@ -51,7 +53,7 @@ link_kernel() {
         objects+=("$obj")
     done < <(find src -type f -name "*.c" -print0 | sort -z)
 
-    # Compile C++ sources. Hosted C++ features are disabled for the kernel.
+    # Compile C++ sources. Hosted C++ features and SIMD are disabled for the kernel.
     while IFS= read -r -d '' file; do
         rel="${file#src/}"
         obj="compile/${rel%.*}.o"
@@ -59,6 +61,8 @@ link_kernel() {
 
         echo "[CXX] $file"
         g++ -m32 \
+            -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
+            -fno-tree-vectorize -fno-tree-slp-vectorize \
             -std=gnu++17 \
             -ffreestanding \
             -fno-pie -fno-pic \
@@ -153,13 +157,13 @@ case "${1:-}" in
         ;;
     push)
         git add .
-        git commit -m $2
+        git commit -m "$2"
         git push
         ;;
     *)
         echo "ShawnOS Build Tools"
         echo
-        echo "Usage: ./tools {link|build|buildgrub|run|grub|clean}"
+        echo "Usage: ./tools {link|build|buildgrub|run|grub|clean|newfile|push}"
         exit 1
         ;;
 esac
