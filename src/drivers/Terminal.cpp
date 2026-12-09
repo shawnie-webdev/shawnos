@@ -5,7 +5,8 @@ namespace {
 constexpr uint16_t VGA_WIDTH = 80;
 constexpr uint16_t VGA_HEIGHT = 25;
 constexpr uint16_t VGA_SIZE = VGA_WIDTH * VGA_HEIGHT;
-constexpr uint16_t VGA_MEMORY_ADDRESS = 0xB8000;
+// VGA text memory is at physical address 0xB8000; this must be 32-bit.
+constexpr uint32_t VGA_MEMORY_ADDRESS = 0xB8000;
 constexpr uint16_t VGA_INDEX_PORT = 0x3D4;
 constexpr uint16_t VGA_DATA_PORT = 0x3D5;
 constexpr uint8_t VGA_CURSOR_LOW = 0x0F;
