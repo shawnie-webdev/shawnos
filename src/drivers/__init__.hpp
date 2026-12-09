@@ -1,6 +1,7 @@
 #pragma once
 
-/* my drivers =D */
+/* ShawnOS public driver interfaces */
 #include "Terminal.hpp"
 #include "Keyboard.hpp"
 #include "DiskATA.hpp"
+#include "../filesystem/FAT32.hpp"
