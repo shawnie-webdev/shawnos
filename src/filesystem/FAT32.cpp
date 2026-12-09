@@ -25,10 +25,10 @@ namespace {
     uint8_t sector[SECTOR_SIZE];
 
     bool readSector(uint32_t lba,uint8_t* out) {
-        return Drivers::Disk::readSector(lba,reinterpret_cast<uint16_t*>(out));
+        return Drivers::Disk::readSector(lba,out);
     }
     bool writeSector(uint32_t lba,const uint8_t* in) {
-        return Drivers::Disk::writeSector(lba,reinterpret_cast<const uint16_t*>(in));
+        return Drivers::Disk::writeSector(lba,in);
     }
     uint16_t get16(const uint8_t* p) {
         return static_cast<uint16_t>(p[0]|(static_cast<uint16_t>(p[1])<<8));
@@ -269,6 +269,10 @@ bool Drivers::FAT32::FileSystem::mount(uint32_t partitionLba) {
     if(total<=overhead)return false;
     uint32_t clusters=(total-overhead)/spc;
     if(clusters<65525||clusters>=0x0FFFFFF5)return false;
+    // The FAT must contain an entry for every data cluster plus the two
+    // reserved entries. Each FAT32 entry occupies four bytes (128/sector).
+    if(fatSize < ((clusters + 2 + 127) / 128)) return false;
+    if(root >= clusters + 2) return false;
 
     vol.fatStart=start+reserved;
     vol.sectorsPerFat=fatSize;
@@ -305,12 +309,17 @@ bool Drivers::FAT32::FileSystem::writeFile(const char* path,const uint8_t* data,
 }
 
 int Drivers::FAT32::FileSystem::readFile(const char* path,uint8_t* buffer,uint32_t capacity) {
-    if(!vol.mounted||!buffer)return -1;
+    if(!vol.mounted)return -1;
     Entry e;uint32_t lba;uint16_t off;
     if(!lookup(path,e,lba,off)||(e.attributes&0x10))return -1;
-    uint32_t amount=e.size<capacity?e.size:capacity;
-    if(amount&&!readChain(clusterOf(e),buffer,amount))return -1;
-    return static_cast<int>(amount);
+
+    // Do not silently return a truncated file. Executable loaders need to
+    // know that the complete file was read before parsing its headers.
+    if(e.size > capacity) return -2;
+    if(e.size && !buffer) return -1;
+    if(e.size > 0x7FFFFFFF) return -1;
+    if(e.size && !readChain(clusterOf(e),buffer,e.size))return -1;
+    return static_cast<int>(e.size);
 }
 
 bool Drivers::FAT32::FileSystem::removeFile(const char* path) {
