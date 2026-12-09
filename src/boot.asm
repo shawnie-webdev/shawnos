@@ -1,4 +1,3 @@
-
 BITS 32
 
 ; Multiboot v1 header
@@ -15,48 +14,29 @@ dd CHECKSUM
 
 section .text
 global _start
+extern kernel_entry
 
 _start:
-    ; Disable interrupts
     cli
+    cld
 
-    ; Set up stack
+    ; Set up the kernel stack.
     mov esp, stack_top
+    and esp, 0xFFFFFFF0
 
-    ; Clear VGA text screen
+    ; Clear the VGA text buffer before the C++ kernel writes to it.
     mov edi, 0xB8000
     mov ecx, 80 * 25
     mov ax, 0x0F20
+    rep stosw
 
+    ; Enter the C++ kernel.
     call kernel_entry
 
-.clear:
-    mov word [edi], ax
-    add edi, 2
-    loop .clear
-
-    ; Display message
-    mov esi, message
-    mov edi, 0xB8000
-    mov ah, 0x0A
-
-.print:
-    lodsb
-    test al, al
-    jz .done
-
-    stosw
-    jmp .print
-
-.done:
-    ; Halt the CPU
-    cli
 .halt:
+    cli
     hlt
     jmp .halt
-
-section .rodata
-message db "Welcome to ShawnOS!", 0
 
 section .bss
 align 16
