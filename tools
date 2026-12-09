@@ -1,102 +1,147 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-set -e
+set -euo pipefail
 
-mkdir -p build compile
+mkdir -p build
 
 link_kernel() {
-    echo "[LINK] Compiling source files..."
+    echo "[LINK] Compiling ShawnOS kernel..."
+
+    for tool in nasm gcc g++; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "[ERROR] Required tool not found: $tool"
+            return 1
+        fi
+    done
+
+    rm -rf compile
+    mkdir -p compile build
 
     objects=()
 
-    # Assemble every ASM file
-    while IFS= read -r file; do
-        name=$(basename "${file%.*}")
+    # Assemble NASM sources, preserving their directory structure.
+    while IFS= read -r -d '' file; do
+        rel="${file#src/}"
+        obj="compile/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
 
         echo "[ASM] $file"
-        nasm -f elf32 "$file" -o "compile/$name.o"
+        nasm -f elf32 "$file" -o "$obj"
+        objects+=("$obj")
+    done < <(find src -type f -name "*.asm" -print0 | sort -z)
 
-        objects+=("compile/$name.o")
-    done < <(find src -type f -name "*.asm" | sort)
-
-    # Compile every C file
-    while IFS= read -r file; do
-        name=$(basename "${file%.*}")
+    # Compile C sources.
+    while IFS= read -r -d '' file; do
+        rel="${file#src/}"
+        obj="compile/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
 
         echo "[CC] $file"
         gcc -m32 \
+            -std=gnu11 \
             -ffreestanding \
-            -fno-pie \
+            -fno-pie -fno-pic \
             -fno-stack-protector \
             -fno-builtin \
+            -fno-unwind-tables -fno-asynchronous-unwind-tables \
             -O2 \
-            -c "$file" \
-            -o "compile/$name.o"
+            -Isrc -Isrc/drivers \
+            -c "$file" -o "$obj"
 
-        objects+=("compile/$name.o")
-    done < <(find src -type f -name "*.c" | sort)
+        objects+=("$obj")
+    done < <(find src -type f -name "*.c" -print0 | sort -z)
 
-    if [ ${#objects[@]} -eq 0 ]; then
-        echo "[ERROR] No source files found!"
+    # Compile C++ sources. Hosted C++ features are disabled for the kernel.
+    while IFS= read -r -d '' file; do
+        rel="${file#src/}"
+        obj="compile/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
+
+        echo "[CXX] $file"
+        g++ -m32 \
+            -std=gnu++17 \
+            -ffreestanding \
+            -fno-pie -fno-pic \
+            -fno-exceptions -fno-rtti \
+            -fno-stack-protector \
+            -fno-use-cxa-atexit -fno-threadsafe-statics \
+            -fno-builtin \
+            -fno-unwind-tables -fno-asynchronous-unwind-tables \
+            -O2 \
+            -Isrc -Isrc/drivers \
+            -c "$file" -o "$obj"
+
+        objects+=("$obj")
+    done < <(find src -type f -name "*.cpp" -print0 | sort -z)
+
+    if [ "${#objects[@]}" -eq 0 ]; then
+        echo "[ERROR] No .asm, .c, or .cpp source files found under src/."
         return 1
     fi
 
-    echo "[LINK] Linking kernel..."
-
-    ld -m elf_i386 \
-        -T src/linker.ld \
-        -nostdlib \
+    echo "[LINK] Linking kernel.elf..."
+    g++ -m32 -nostdlib -no-pie \
+        -Wl,-T,src/linker.ld \
+        -Wl,--build-id=none \
         -o build/kernel.elf \
-        "${objects[@]}"
+        "${objects[@]}" \
+        -lgcc
 
-    echo "[SUCCESS] Kernel linked!"
+    echo "[SUCCESS] Kernel linked: build/kernel.elf"
 }
 
 build_iso() {
+    if [ ! -f build/kernel.elf ]; then
+        echo "[ERROR] build/kernel.elf is missing. Run './tools link' first."
+        return 1
+    fi
+
     echo "[ISO] Creating ShawnOS image..."
-
+    mkdir -p iso/boot
     cp build/kernel.elf iso/boot/kernel.elf
-
     grub-mkrescue -o build/shawnos.iso iso
-
-    echo "[SUCCESS] ISO created!"
+    echo "[SUCCESS] ISO created: build/shawnos.iso"
 }
 
-case "$1" in
+run_qemu() {
+    if [ ! -f build/shawnos.iso ]; then
+        echo "[ERROR] build/shawnos.iso is missing. Run './tools build' first."
+        return 1
+    fi
+
+    if ! command -v qemu-system-i386 >/dev/null 2>&1; then
+        echo "[ERROR] qemu-system-i386 was not found."
+        return 1
+    fi
+
+    echo "[RUN] Starting ShawnOS..."
+    qemu-system-i386 -cdrom build/shawnos.iso -m 128M -boot d
+}
+
+case "${1:-}" in
     buildgrub)
         build_iso
         ;;
-
     link)
         link_kernel
         ;;
-
     build)
         link_kernel
         build_iso
         ;;
-
     run)
-        echo "[RUN] Starting ShawnOS..."
-
-        qemu-system-i386 \
-            -cdrom build/shawnos.iso \
-            -m 128M \
-            -boot d
+        run_qemu
         ;;
-
     grub)
         nano iso/boot/grub/grub.cfg
         ;;
-
     clean)
-        rm -rf compile/* build/*
+        rm -rf compile build/*
         echo "[CLEAN] Build files removed."
         ;;
-
     *)
         echo "ShawnOS Build Tools"
-        echo ""
+        echo
         echo "Usage: ./tools {link|build|buildgrub|run|grub|clean}"
         exit 1
         ;;
