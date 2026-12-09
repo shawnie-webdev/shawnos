@@ -7,5 +7,6 @@ namespace Drivers {
         static void initialize();
         static bool available();
         static uint8_t readScancode();
+        static char readCleanKbInput();
     };
 }
