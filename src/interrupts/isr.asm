@@ -8,6 +8,7 @@ extern irq_handler
 %macro ISR_NO_ERROR 1
 global isr%1
 isr%1:
+    ; Normalize the stack: vector followed by a synthetic error code.
     push dword 0
     push dword %1
     jmp isr_exception_common
@@ -16,7 +17,7 @@ isr%1:
 %macro ISR_ERROR 1
 global isr%1
 isr%1:
-    ; The CPU already pushed the error code.
+    ; The processor already pushed the exception error code.
     push dword %1
     jmp isr_exception_common
 %endmacro
@@ -65,16 +66,18 @@ ISR_NO_ERROR 31
 isr_exception_common:
     pusha
 
-    ; Stack after PUSHA: vector at +32, error code at +36.
-    ; cdecl arguments are pushed right-to-left: error, then vector.
-    push dword [esp + 36]
-    push dword [esp + 36]
+    ; ExceptionFrame begins at ESP:
+    ; edi, esi, ebp, saved ESP, ebx, edx, ecx, eax,
+    ; vector, error code, eip, cs, eflags.
+    ; Pass its address as the sole cdecl argument.
+    cld
+    push esp
     call exception_handler
-    add esp, 8
 
-    popa
-    add esp, 8              ; discard normalized vector + error code
-    iretd
+.exception_halt:
+    cli
+    hlt
+    jmp .exception_halt
 
 ; Hardware IRQs 0-15 map to IDT vectors 32-47.
 IRQ_STUB 32
@@ -96,6 +99,7 @@ IRQ_STUB 47
 
 isr_irq_common:
     pusha
+    cld
 
     ; Only the IRQ number was pushed by the stub.
     push dword [esp + 32]
@@ -103,5 +107,5 @@ isr_irq_common:
     add esp, 4
 
     popa
-    add esp, 4              ; discard IRQ number
+    add esp, 4
     iretd
