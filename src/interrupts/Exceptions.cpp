@@ -134,7 +134,8 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     writeRegister("EBP", frame->ebp);
     writeRegister("ESP (saved by PUSHA)", frame->savedEsp);
 
-    Terminal::write("\nThe system cannot safely continue.\n");
+    Terminal::write("\nKernel panic - not syncing: fatal CPU exception.\n");
+    Terminal::write("The system cannot safely continue.\n");
     Terminal::write("ShawnOS has been halted.\n");
     Terminal::write("============================================================\n");
 
