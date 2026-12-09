@@ -31,6 +31,9 @@ namespace VMM {
     // Removes a mapping but does not release the physical frame.
     bool unmapPage(uint32_t virtualAddress);
 
+    // Changes the flags on an existing mapping (PAGE_PRESENT is retained).
+    bool protectPage(uint32_t virtualAddress, uint32_t flags);
+
     // Resolves a virtual address, including its offset within the page.
     bool translate(uint32_t virtualAddress, uint32_t* physicalAddress);
     bool isMapped(uint32_t virtualAddress);
