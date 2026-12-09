@@ -46,6 +46,9 @@ _start:
     mov ax, 0x0F20
     rep stosw
 
+    ; Keep the stack 16-byte aligned at the call boundary.
+    sub esp, 8
+
     ; cdecl: push arguments right-to-left.
     push dword [boot_info]
     push dword [boot_magic]
