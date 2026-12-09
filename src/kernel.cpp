@@ -4,6 +4,11 @@
 extern "C" void kernel_entry() {
     Drivers::Keyboard::initialize();
 
+    if (Drivers::ACPI::initialize())
+        Terminal::write("ACPI: initialized.\n");
+    else
+        Terminal::write("ACPI: tables or S5 sleep state unavailable.\n");
+
     Terminal::write("ShawnOS CLI starting...\n");
     bashvga_entry();
 }
