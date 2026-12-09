@@ -139,6 +139,15 @@ case "${1:-}" in
         rm -rf compile build/*
         echo "[CLEAN] Build files removed."
         ;;
+    newfile)
+        touch "$2.cpp"
+        touch "$2.hpp"
+        ;;
+    push)
+        git add .
+        git commit -m $2
+        git push
+        ;;
     *)
         echo "ShawnOS Build Tools"
         echo

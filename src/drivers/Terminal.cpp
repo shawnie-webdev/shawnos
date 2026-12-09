@@ -1,4 +1,4 @@
-#include "Terminal.hpp"
+#include "Terminal/Terminal.hpp"
 
 static volatile unsigned short* VGA =
     (unsigned short*)0xB8000;
