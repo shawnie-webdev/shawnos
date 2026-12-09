@@ -86,6 +86,8 @@ void commandHelp() {
     printLine("  cat <file>       Display a file");
     printLine("  echo <text>      Print text");
     printLine("  echo \"text\" > <file>  Write text to a file");
+    printLine("  shutdown         Power off using ACPI");
+    printLine("  reboot           Restart using ACPI");
     printLine("  exit             Return from the shell");
 }
 
@@ -190,6 +192,14 @@ extern "C" void bashvga_entry() {
         } else if (command.equals("exit")) {
             printLine("Leaving ShawnOS shell.");
             return;
+        } else if (command.equals("shutdown")) {
+            printLine("ShawnOS: requesting ACPI shutdown...");
+            if (!Drivers::ACPI::shutdown())
+                printLine("shutdown: ACPI shutdown unavailable or not configured.");
+        } else if (command.equals("reboot")) {
+            printLine("ShawnOS: requesting system reboot...");
+            if (!Drivers::ACPI::reboot())
+                printLine("reboot: ACPI reset unavailable; reboot request failed.");
         } else if (command.equals("mount")) {
             if (Drivers::FAT32::FileSystem::mount())
                 printLine("FAT32 mounted.");
