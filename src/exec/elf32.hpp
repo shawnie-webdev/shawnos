@@ -16,14 +16,22 @@ namespace ELF32 {
     constexpr uint16_t MACHINE_386 = 3u;
     constexpr uint32_t VERSION_CURRENT = 1u;
 
+    constexpr uint32_t PROGRAM_LOAD = 1u;
+    constexpr uint32_t FLAG_EXECUTE = 1u;
+    constexpr uint32_t FLAG_WRITE = 2u;
+    constexpr uint32_t FLAG_READ = 4u;
+
     constexpr uint16_t HEADER_SIZE = 52u;
     constexpr uint16_t PROGRAM_HEADER_SIZE = 32u;
     constexpr uint16_t SECTION_HEADER_SIZE = 40u;
 
-    // ELF specification's 32-bit file header. All fields are little-endian
-    // on the i386 target used by ShawnOS.
+    constexpr uint32_t USER_IMAGE_MIN = 0x40000000u;
+    constexpr uint32_t USER_IMAGE_MAX = 0xB0000000u;
+    constexpr uint32_t MAX_IMAGE_PAGES = 4096u;
+    constexpr uint32_t MAX_PROGRAM_HEADERS = 128u;
+
     struct __attribute__((packed)) Header {
-        uint8_t  ident[16];
+        uint8_t ident[16];
         uint16_t type;
         uint16_t machine;
         uint32_t version;
@@ -39,57 +47,35 @@ namespace ELF32 {
         uint16_t sectionNameStringIndex;
     };
 
-    static_assert(sizeof(Header) == HEADER_SIZE,
-                  "ELF32 header must be exactly 52 bytes");
+    struct __attribute__((packed)) ProgramHeader {
+        uint32_t type;
+        uint32_t offset;
+        uint32_t virtualAddress;
+        uint32_t physicalAddress;
+        uint32_t fileSize;
+        uint32_t memorySize;
+        uint32_t flags;
+        uint32_t alignment;
+    };
 
-    // Checks the ELF identity, i386 executable type, header size, and that
-    // the declared program/section header tables fit inside the file.
-    // This validates the file header only; it does not load or execute it.
-    inline bool isValidExecutable(const void* file, uint32_t fileSize) {
-        if (file == nullptr || fileSize < sizeof(Header))
-            return false;
+    static_assert(sizeof(Header) == HEADER_SIZE, "ELF32 header size mismatch");
+    static_assert(sizeof(ProgramHeader) == PROGRAM_HEADER_SIZE,
+                  "ELF32 program header size mismatch");
 
-        Header header{};
-        const auto* source = static_cast<const uint8_t*>(file);
-        auto* destination = reinterpret_cast<uint8_t*>(&header);
+    // Caller owns this record. It tracks exactly the virtual pages mapped by
+    // one image so failed loads and later unloads can release their frames.
+    struct Image {
+        uint32_t entry;
+        uint32_t pageCount;
+        uint32_t pages[MAX_IMAGE_PAGES];
+    };
 
-        for (uint32_t i = 0; i < sizeof(Header); ++i)
-            destination[i] = source[i];
+    bool isValidExecutable(const void* file, uint32_t fileSize);
 
-        if (header.ident[0] != ELF_MAGIC_0 ||
-            header.ident[1] != ELF_MAGIC_1 ||
-            header.ident[2] != ELF_MAGIC_2 ||
-            header.ident[3] != ELF_MAGIC_3 ||
-            header.ident[4] != CLASS_32 ||
-            header.ident[5] != DATA_LITTLE_ENDIAN ||
-            header.ident[6] != IDENT_VERSION_CURRENT ||
-            header.type != TYPE_EXECUTABLE ||
-            header.machine != MACHINE_386 ||
-            header.version != VERSION_CURRENT ||
-            header.headerSize != HEADER_SIZE) {
-            return false;
-        }
+    // Loads PT_LOAD segments from an in-memory ELF file into user virtual
+    // memory. Requires initialized PMM and VMM. Does not enter user mode.
+    bool load(const void* file, uint32_t fileSize, Image* image);
 
-        if (header.programHeaderCount != 0) {
-            if (header.programHeaderEntrySize != PROGRAM_HEADER_SIZE ||
-                header.programHeaderOffset > fileSize ||
-                header.programHeaderCount >
-                    (fileSize - header.programHeaderOffset) /
-                        header.programHeaderEntrySize) {
-                return false;
-            }
-        }
-
-        if (header.sectionHeaderCount != 0) {
-            if (header.sectionHeaderEntrySize != SECTION_HEADER_SIZE ||
-                header.sectionHeaderOffset > fileSize ||
-                header.sectionHeaderCount >
-                    (fileSize - header.sectionHeaderOffset) /
-                        header.sectionHeaderEntrySize) {
-                return false;
-            }
-        }
-
-        return header.programHeaderCount != 0;
-    }
+    // Unmaps and releases every frame owned by a successfully loaded image.
+    void unload(Image* image);
 }
