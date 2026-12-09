@@ -118,6 +118,12 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     writeRegister("CS", frame->cs);
     writeRegister("EFLAGS", frame->eflags);
 
+    if (frame->vector == 14) {
+        uint32_t faultAddress;
+        asm volatile("mov %%cr2, %0" : "=r"(faultAddress));
+        writeRegister("CR2 (faulting virtual address)", faultAddress);
+    }
+
     Terminal::write("\n--- General purpose registers ---\n");
     writeRegister("EAX", frame->eax);
     writeRegister("EBX", frame->ebx);
