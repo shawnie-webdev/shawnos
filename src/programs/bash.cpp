@@ -1,50 +1,260 @@
 #include "bash.hpp"
 #include "../drivers/__init__.hpp"
+#include "../libc/String.hpp"
 
-const char* prefix = "root@shawniso";
+namespace {
+using ShawnOS::String;
 
-char cin() {
-    char pressed_char = '';
-    char output[] = "";
-    char pointer = 0;
+void printLine(const char* text) {
+    Terminal::write(text);
+    Terminal::write('\n');
+}
 
-    while pressed_char != '\n' {
-        pressed_char = Drivers::Keyboard::readCleanKbInput();
-        if (pressed_char == '\b' && pointer > 0) {
-            pointer--;
-            output[pointer] = ' ';
-            Terminal::write(pressed_char);
+bool readLine(String& line) {
+    line.clear();
+
+    while (true) {
+        char c = Drivers::Keyboard::readCleanKbInput();
+        if (c == 0)
+            continue;
+
+        if (c == '\n') {
+            Terminal::write('\n');
+            return true;
+        }
+
+        if (c == '\b') {
+            if (!line.empty()) {
+                line.pop();
+                Terminal::write('\b');
+            }
             continue;
         }
 
-        output[pointer] = pressed_char;
-        pointer++;
-        Terminal::write(pressed_char);
+        // Ignore control characters; retain printable ASCII.
+        if (c >= 32 && c <= 126) {
+            if (line.push(c))
+                Terminal::write(c);
+        }
     }
 }
 
+void skipSpaces(const char*& p) {
+    while (*p == ' ' || *p == '\t')
+        ++p;
+}
+
+bool readToken(const char*& p, String& token) {
+    skipSpaces(p);
+    token.clear();
+
+    if (!*p)
+        return false;
+
+    char quote = 0;
+    if (*p == '"' || *p == '\'')
+        quote = *p++;
+
+    while (*p) {
+        if (quote) {
+            if (*p == quote) {
+                ++p;
+                break;
+            }
+        } else if (*p == ' ' || *p == '\t') {
+            break;
+        }
+
+        if (!token.push(*p++))
+            return false;
+    }
+
+    skipSpaces(p);
+    return true;
+}
+
+void commandHelp() {
+    printLine("Commands:");
+    printLine("  help             Show this help");
+    printLine("  clear            Clear the terminal");
+    printLine("  mount            Mount the FAT32 disk");
+    printLine("  ls [path]        List a directory");
+    printLine("  touch <file>     Create an empty file");
+    printLine("  mkdir <dir>      Create a directory");
+    printLine("  rm <file>        Remove a file");
+    printLine("  rmdir <dir>      Remove an empty directory");
+    printLine("  cat <file>       Display a file");
+    printLine("  echo <text>      Print text");
+    printLine("  echo \"text\" > <file>  Write text to a file");
+    printLine("  exit             Return from the shell");
+}
+
+void commandList(const char* path) {
+    Drivers::FAT32::DirectoryEntry entries[32];
+    uint32_t count = 0;
+
+    if (!Drivers::FAT32::FileSystem::listDirectory(
+            path, entries, 32, &count)) {
+        printLine("ls: unable to read directory");
+        return;
+    }
+
+    for (uint32_t i = 0; i < count; ++i) {
+        Terminal::write(entries[i].name);
+        if (entries[i].isDirectory)
+            Terminal::write('/');
+        else {
+            Terminal::write("  ");
+            Terminal::write(static_cast<int>(entries[i].size));
+        }
+        Terminal::write('\n');
+    }
+}
+
+void commandEcho(const char* args) {
+    skipSpaces(args);
+    if (!*args) {
+        Terminal::write('\n');
+        return;
+    }
+
+    String text;
+    if (*args == '"' || *args == '\'') {
+        char quote = *args++;
+        while (*args && *args != quote) {
+            if (!text.push(*args++)) {
+                printLine("echo: text is too long");
+                return;
+            }
+        }
+        if (*args == quote)
+            ++args;
+    } else {
+        while (*args && *args != '>') {
+            if (!text.push(*args++)) {
+                printLine("echo: text is too long");
+                return;
+            }
+        }
+        while (text.length() && text[text.length() - 1] == ' ')
+            text.pop();
+    }
+
+    skipSpaces(args);
+    if (*args == '>') {
+        ++args;
+        String path;
+        if (!readToken(args, path)) {
+            printLine("echo: missing file path");
+            return;
+        }
+
+        const uint8_t* bytes =
+            reinterpret_cast<const uint8_t*>(text.c_str());
+        if (!Drivers::FAT32::FileSystem::writeFile(
+                path.c_str(), bytes, text.length())) {
+            printLine("echo: could not write file");
+            return;
+        }
+        return;
+    }
+
+    Terminal::write(text.c_str());
+    Terminal::write('\n');
+}
+}
+
 extern "C" void bashvga_entry() {
-    bool stop = false;
-    while (!stop) {
-        Terminal::write(prefix);
-        char[[]] input = cin().split(' ')
-        switch (input[0]) {
-            case 'mount':
-                Drivers::FAT32::FileSystem.mount()
-            case 'ls':
-                Drivers::FAT32::FileSystem.listDirectory();
-            case 'touch':
-                Drivers::FAT32::FileSystem.createDirectory();
-            case 'echo':
-                if (len(input) = 2) {
-                    /* echo "Hi!" */
+    printLine("ShawnOS shell");
+    printLine("Type 'help' for available commands.");
+
+    while (true) {
+        Terminal::write("root@shawniso:/$ ");
+
+        String line;
+        if (!readLine(line))
+            continue;
+        if (line.empty())
+            continue;
+
+        const char* cursor = line.c_str();
+        String command;
+        if (!readToken(cursor, command))
+            continue;
+
+        if (command.equals("help")) {
+            commandHelp();
+        } else if (command.equals("clear")) {
+            for (unsigned int i = 0; i < 25; ++i)
+                Terminal::write('\n');
+        } else if (command.equals("exit")) {
+            printLine("Leaving ShawnOS shell.");
+            return;
+        } else if (command.equals("mount")) {
+            if (Drivers::FAT32::FileSystem::mount())
+                printLine("FAT32 mounted.");
+            else
+                printLine("mount: failed (check the attached FAT32 disk).");
+        } else if (command.equals("ls")) {
+            String path;
+            if (!readToken(cursor, path))
+                commandList("/");
+            else
+                commandList(path.c_str());
+        } else if (command.equals("touch")) {
+            String path;
+            if (!readToken(cursor, path))
+                printLine("usage: touch <file>");
+            else if (Drivers::FAT32::FileSystem::createFile(path.c_str()))
+                printLine("File created.");
+            else
+                printLine("touch: could not create file.");
+        } else if (command.equals("mkdir")) {
+            String path;
+            if (!readToken(cursor, path))
+                printLine("usage: mkdir <directory>");
+            else if (Drivers::FAT32::FileSystem::makeDirectory(path.c_str()))
+                printLine("Directory created.");
+            else
+                printLine("mkdir: could not create directory.");
+        } else if (command.equals("rm")) {
+            String path;
+            if (!readToken(cursor, path))
+                printLine("usage: rm <file>");
+            else if (Drivers::FAT32::FileSystem::removeFile(path.c_str()))
+                printLine("File removed.");
+            else
+                printLine("rm: could not remove file.");
+        } else if (command.equals("rmdir")) {
+            String path;
+            if (!readToken(cursor, path))
+                printLine("usage: rmdir <directory>");
+            else if (Drivers::FAT32::FileSystem::removeDirectory(path.c_str()))
+                printLine("Directory removed.");
+            else
+                printLine("rmdir: could not remove directory.");
+        } else if (command.equals("cat")) {
+            String path;
+            if (!readToken(cursor, path)) {
+                printLine("usage: cat <file>");
+            } else {
+                uint8_t buffer[1024];
+                int amount = Drivers::FAT32::FileSystem::readFile(
+                    path.c_str(), buffer, sizeof(buffer) - 1);
+                if (amount < 0) {
+                    printLine("cat: could not read file.");
+                } else {
+                    buffer[amount] = 0;
+                    Terminal::write(reinterpret_cast<const char*>(buffer));
                     Terminal::write('\n');
-                    Terminal::write(input[1]);
                 }
-                if (len(input) = 4) {
-                    /* echo "Hi!" >> file.txt */
-                    Drivers::FAT32::FileSystem.writeFile(input[3], input[2]);
-                }
+            }
+        } else if (command.equals("echo")) {
+            commandEcho(cursor);
+        } else {
+            Terminal::write("sh: command not found: ");
+            Terminal::write(command.c_str());
+            Terminal::write('\n');
         }
     }
 }
