@@ -1,0 +1,5 @@
+shawnos-disk.img
+*.img
+/build/
+/compile/
+qemu.log
