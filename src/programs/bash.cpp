@@ -2,6 +2,9 @@
 #include "../drivers/__init__.hpp"
 #include "../libc/String.hpp"
 
+// Execute one parsed shell command. Used by the SPM script runner below.
+void processCommand(ShawnOS::String& command, const char*& cursor);
+
 namespace {
 using ShawnOS::String;
 
@@ -165,6 +168,72 @@ void commandEcho(const char* args) {
     Terminal::write(text.c_str());
     Terminal::write('\n');
 }
+
+// SPM executes a text file as a sequence of shell commands.
+// The script is intentionally bounded because ShawnOS currently has no
+// dynamic file-backed script buffer or full Bash parser.
+bool runScript(const char* path) {
+    static uint8_t scriptBuffer[4096];
+    static bool scriptRunning = false;
+
+    if (scriptRunning) {
+        printLine("spm: nested script execution is not supported yet.");
+        return false;
+    }
+
+    const int amount = Drivers::FAT32::FileSystem::readFile(
+        path, scriptBuffer, sizeof(scriptBuffer) - 1u);
+
+    if (amount == -2) {
+        printLine("spm: script is larger than the 4095-byte limit.");
+        return false;
+    }
+    if (amount < 0) {
+        printLine("spm: could not read script.");
+        return false;
+    }
+
+    scriptBuffer[amount] = 0;
+    scriptRunning = true;
+
+    String line;
+    for (int i = 0; i < amount; ++i) {
+        const char c = static_cast<char>(scriptBuffer[i]);
+
+        if (c == '\r')
+            continue;
+
+        if (c == '\n') {
+            const char* cursor = line.c_str();
+            String command;
+            if (readToken(cursor, command) &&
+                command.c_str()[0] != '#') {
+                processCommand(command, cursor);
+            }
+            line.clear();
+            continue;
+        }
+
+        if (!line.push(c)) {
+            printLine("spm: script line exceeds 255 characters; stopping.");
+            scriptRunning = false;
+            return false;
+        }
+    }
+
+    // Execute a final line even when the file has no trailing newline.
+    if (!line.empty()) {
+        const char* cursor = line.c_str();
+        String command;
+        if (readToken(cursor, command) &&
+            command.c_str()[0] != '#') {
+            processCommand(command, cursor);
+        }
+    }
+
+    scriptRunning = false;
+    return true;
+}
 }
 
 void processCommand(String& command, const char*& cursor) {
@@ -246,28 +315,10 @@ void processCommand(String& command, const char*& cursor) {
         commandEcho(cursor);
     } else if (command.equals("spm")) {
         String path;
-        uint8_t buffer[1024];
         if (!readToken(cursor, path)) {
-            printLine("usage: spm <file> ");
+            printLine("usage: spm <script>");
         } else {
-            int amount = Drivers::FAT32::FileSystem::readFile(
-              path.c_str(), buffer, sizeof(buffer) - 1);
-
-            if (amount < 0) {
-                printLine("spm: could not read file.");
-            } else {
-                buffer[amount] = 0;
-                const char* source = reinterpret_cast<const char*>(buffer);
-                String text;
-
-                for (uint32_t i = 0; i < sizeof(buffer); ++i) {
-                    text.push(source[i]);
-                    if (source[i] == '\n') {
-                        processCommand(text);
-                        String text;
-                    }
-                }
-            }
+            runScript(path.c_str());
         }
     } else {
         Terminal::write("sh: command not found: ");
