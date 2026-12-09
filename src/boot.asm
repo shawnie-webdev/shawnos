@@ -20,6 +20,18 @@ _start:
     cli
     cld
 
+    ; Do not depend on the temporary GDT supplied by the bootloader.
+    lgdt [gdt_descriptor]
+    jmp 0x08:.reload_segments
+
+.reload_segments:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+
     ; Set up the kernel stack.
     mov esp, stack_top
     and esp, 0xFFFFFFF0
@@ -37,6 +49,19 @@ _start:
     cli
     hlt
     jmp .halt
+
+section .rodata
+align 8
+
+gdt_start:
+    dq 0x0000000000000000       ; Null descriptor
+    dq 0x00CF9A000000FFFF       ; 0x08: 4 GiB ring-0 code
+    dq 0x00CF92000000FFFF       ; 0x10: 4 GiB ring-0 data
+gdt_end:
+
+gdt_descriptor:
+    dw gdt_end - gdt_start - 1
+    dd gdt_start
 
 section .bss
 align 16
