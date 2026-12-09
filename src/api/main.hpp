@@ -1,10 +1,8 @@
 #pragma once
 
-#include "../drivers/main.hpp"
+#include "../drivers/__init__.hpp"
 
 namespace ShawnAPI {
-    class Drivers {
-    public:
-        using Driver = ::Driver;
-    };
-};
+    using ::Terminal;
+    namespace Drivers = ::Drivers;
+}
