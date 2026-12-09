@@ -258,4 +258,65 @@ namespace Heap {
 
         restoreInterrupts(flags);
     }
+    void* krealloc(void* pointer, uint32_t newSize) {
+        if (pointer == nullptr)
+            return newSize == 0 ? nullptr : kmalloc(newSize);
+        if (newSize == 0) {
+            kfree(pointer);
+            return nullptr;
+        }
+
+        uint32_t requested;
+        if (!alignSize(newSize, &requested))
+            return nullptr;
+
+        const uint32_t flags = saveAndDisableInterrupts();
+        const uint32_t address = reinterpret_cast<uint32_t>(pointer);
+        Block* block = firstBlock;
+
+        while (block != nullptr &&
+               reinterpret_cast<uint32_t>(block) + sizeof(Block) != address)
+            block = block->next;
+
+        if (block == nullptr || block->magic != BLOCK_MAGIC || block->free) {
+            restoreInterrupts(flags);
+            return nullptr;
+        }
+
+        const uint32_t oldSize = block->size;
+
+        if (requested <= oldSize) {
+            splitBlock(block, requested);
+            if (block->next != nullptr && block->next->free)
+                mergeWithNext(block);
+            restoreInterrupts(flags);
+            return pointer;
+        }
+
+        if (block->next != nullptr && block->next->free) {
+            mergeWithNext(block);
+            if (block->size >= requested) {
+                splitBlock(block, requested);
+                restoreInterrupts(flags);
+                return pointer;
+            }
+        }
+
+        // Keep the original allocation intact if the replacement fails.
+        void* replacement = kmalloc(newSize);
+        if (replacement == nullptr) {
+            restoreInterrupts(flags);
+            return nullptr;
+        }
+
+        auto* source = static_cast<const uint8_t*>(pointer);
+        auto* destination = static_cast<uint8_t*>(replacement);
+        for (uint32_t i = 0; i < oldSize; ++i)
+            destination[i] = source[i];
+
+        kfree(pointer);
+        restoreInterrupts(flags);
+        return replacement;
+    }
+
 }
