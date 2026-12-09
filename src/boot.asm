@@ -20,6 +20,10 @@ _start:
     cli
     cld
 
+    ; Preserve the Multiboot values before using EAX for segment setup.
+    mov [boot_magic], eax
+    mov [boot_info], ebx
+
     ; Do not depend on the temporary GDT supplied by the bootloader.
     lgdt [gdt_descriptor]
     jmp 0x08:.reload_segments
@@ -42,7 +46,9 @@ _start:
     mov ax, 0x0F20
     rep stosw
 
-    ; Enter the C++ kernel.
+    ; cdecl: push arguments right-to-left.
+    push dword [boot_info]
+    push dword [boot_magic]
     call kernel_entry
 
 .halt:
@@ -64,8 +70,14 @@ gdt_descriptor:
     dd gdt_start
 
 section .bss
-align 16
+align 4
 
+boot_magic:
+    resd 1
+boot_info:
+    resd 1
+
+align 16
 stack_bottom:
     resb 16384
 stack_top:
