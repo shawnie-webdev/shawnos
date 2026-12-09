@@ -1,5 +1,8 @@
 #include "pmm.hpp"
 
+extern "C" uint8_t _kernel_start;
+extern "C" uint8_t _kernel_end;
+
 namespace {
     constexpr uint32_t PAGE_SIZE = PMM::PAGE_SIZE;
     constexpr uint32_t MAX_PAGES = PMM::MAX_PAGES;
@@ -41,8 +44,6 @@ namespace {
     uint32_t nextHint = 256; // Keep the first MiB unavailable.
     uint32_t managedPages = 0;
 
-    extern "C" uint8_t _kernel_start;
-    extern "C" uint8_t _kernel_end;
 
     bool bitGet(const uint32_t* bitmap, uint32_t index) {
         return (bitmap[index / 32u] & (1u << (index % 32u))) != 0;
