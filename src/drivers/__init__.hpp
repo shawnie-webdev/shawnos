@@ -6,3 +6,6 @@
 #include "Keyboard.hpp"
 #include "DiskATA.hpp"
 #include "../filesystem/FAT32.hpp"
+
+/* IDT */
+#include "IDT.hpp"

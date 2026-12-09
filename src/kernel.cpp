@@ -2,6 +2,10 @@
 #include "programs/bash.hpp"
 
 extern "C" void kernel_entry() {
+    Drivers::IDT::initialize();
+    Terminal::write("IDT initialized.\n");
+    /* initalize IDT before ANYTHING !!! */
+
     Drivers::Keyboard::initialize();
 
     if (Drivers::ACPI::initialize())
