@@ -2,6 +2,7 @@
 #include "programs/bash.hpp"
 #include "api/pmm.hpp"
 #include "memory/vmm.hpp"
+#include "memory/heap.hpp"
 #include <stdint.h>
 
 namespace {
@@ -44,6 +45,14 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     }
 
     Terminal::write("Paging enabled.\n");
+
+    Terminal::write("Initializing kernel heap...\n");
+    if (!Heap::initialize()) {
+        Terminal::write("ERROR: kernel heap initialization failed.\n");
+        for (;;) asm volatile("cli; hlt");
+    }
+
+    Terminal::write("Kernel heap initialized.\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bashvga_entry();
 }
