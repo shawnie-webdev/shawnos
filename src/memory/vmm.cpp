@@ -217,6 +217,30 @@ namespace VMM {
         return allUnmapped;
     }
 
+    bool protectPage(uint32_t virtualAddress, uint32_t flags) {
+        if (!pagingInitialized ||
+            (virtualAddress & (PAGE_SIZE - 1u)) != 0)
+            return false;
+
+        const uint32_t pdIndex = directoryIndex(virtualAddress);
+        const uint32_t ptIndex = tableIndex(virtualAddress);
+        const uint32_t directoryEntry = pageDirectory[pdIndex];
+        if ((directoryEntry & PAGE_PRESENT) == 0)
+            return false;
+
+        uint32_t* table = getPageTable(directoryEntry);
+        if (table == nullptr || (table[ptIndex] & PAGE_PRESENT) == 0)
+            return false;
+
+        // User permission must be enabled at both directory and table levels.
+        if ((flags & PAGE_USER) != 0)
+            pageDirectory[pdIndex] |= PAGE_USER;
+        table[ptIndex] = (table[ptIndex] & ADDRESS_MASK) |
+            (flags & FLAGS_MASK) | PAGE_PRESENT;
+        invalidatePage(virtualAddress);
+        return true;
+    }
+
     bool translate(uint32_t virtualAddress, uint32_t* physicalAddress) {
         if (!pagingInitialized || physicalAddress == nullptr)
             return false;
