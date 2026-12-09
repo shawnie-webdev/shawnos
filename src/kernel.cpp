@@ -4,7 +4,9 @@
 extern "C" void kernel_entry() {
     Drivers::IDT::initialize();
     Terminal::write("IDT initialized.\n");
-    /* initalize IDT before ANYTHING !!! */
+
+    Drivers::IRQ::initialize();
+    Terminal::write("PIC remapped; IRQs masked until registered.\n");
 
     Drivers::Keyboard::initialize();
 
