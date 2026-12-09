@@ -161,7 +161,8 @@ namespace ELF32 {
         for (uint32_t i = 0; i < header.programHeaderCount; ++i) {
             ProgramHeader ph{};
             if (!copyProgramHeader(bytes, fileSize, header, i, &ph) ||
-                !validLoadSegment(ph, fileSize)) {
+                !validLoadSegment(ph, fileSize) ||
+                ph.type == 2u || ph.type == 3u) { // No PT_DYNAMIC / PT_INTERP yet
                 rollback(image);
                 return false;
             }
