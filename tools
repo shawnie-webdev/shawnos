@@ -1,0 +1,103 @@
+#!/bin/bash
+
+set -e
+
+mkdir -p build compile
+
+link_kernel() {
+    echo "[LINK] Compiling source files..."
+
+    objects=()
+
+    # Assemble every ASM file
+    while IFS= read -r file; do
+        name=$(basename "${file%.*}")
+
+        echo "[ASM] $file"
+        nasm -f elf32 "$file" -o "compile/$name.o"
+
+        objects+=("compile/$name.o")
+    done < <(find src -type f -name "*.asm" | sort)
+
+    # Compile every C file
+    while IFS= read -r file; do
+        name=$(basename "${file%.*}")
+
+        echo "[CC] $file"
+        gcc -m32 \
+            -ffreestanding \
+            -fno-pie \
+            -fno-stack-protector \
+            -fno-builtin \
+            -O2 \
+            -c "$file" \
+            -o "compile/$name.o"
+
+        objects+=("compile/$name.o")
+    done < <(find src -type f -name "*.c" | sort)
+
+    if [ ${#objects[@]} -eq 0 ]; then
+        echo "[ERROR] No source files found!"
+        return 1
+    fi
+
+    echo "[LINK] Linking kernel..."
+
+    ld -m elf_i386 \
+        -T src/linker.ld \
+        -nostdlib \
+        -o build/kernel.elf \
+        "${objects[@]}"
+
+    echo "[SUCCESS] Kernel linked!"
+}
+
+build_iso() {
+    echo "[ISO] Creating ShawnOS image..."
+
+    cp build/kernel.elf iso/boot/kernel.elf
+
+    grub-mkrescue -o build/shawnos.iso iso
+
+    echo "[SUCCESS] ISO created!"
+}
+
+case "$1" in
+    buildgrub)
+        build_iso
+        ;;
+
+    link)
+        link_kernel
+        ;;
+
+    build)
+        link_kernel
+        build_iso
+        ;;
+
+    run)
+        echo "[RUN] Starting ShawnOS..."
+
+        qemu-system-i386 \
+            -cdrom build/shawnos.iso \
+            -m 128M \
+            -boot d
+        ;;
+
+    grub)
+        nano iso/boot/grub/grub.cfg
+        ;;
+
+    clean)
+        rm -rf compile/* build/*
+        echo "[CLEAN] Build files removed."
+        ;;
+
+    *)
+        echo "ShawnOS Build Tools"
+        echo ""
+        echo "Usage: ./tools {link|build|buildgrub|run|grub|clean}"
+        exit 1
+        ;;
+esac
