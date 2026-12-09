@@ -49,9 +49,9 @@ namespace Drivers::IDT {
         for (unsigned int i = 0; i < 256; ++i)
             entries[i] = {};
 
-        // 0x10 is the kernel code selector used by the current Multiboot GDT.
+        // 0x08 is the kernel code selector installed by boot.asm.
         for (uint8_t i = 0; i < 48; ++i) {
-            setGate(i, reinterpret_cast<uint32_t>(handlers[i]), 0x10, 0x8E);
+            setGate(i, reinterpret_cast<uint32_t>(handlers[i]), 0x08, 0x8E);
         }
 
         idtr.limit = sizeof(entries) - 1;
