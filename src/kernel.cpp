@@ -3,6 +3,7 @@
 #include "api/pmm.hpp"
 #include "memory/vmm.hpp"
 #include "memory/heap.hpp"
+#include "filesystem/VFS.hpp"
 #include <stdint.h>
 
 namespace {
@@ -53,6 +54,12 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     }
 
     Terminal::write("Kernel heap initialized.\n");
+    Terminal::write("Initializing VFS and DevFS...\n");
+    if (!VFS::initialize()) {
+        Terminal::write("ERROR: VFS/DevFS initialization failed.\n");
+        for (;;) asm volatile("cli; hlt");
+    }
+    Terminal::write("VFS initialized; /dev/ide0n1 registered.\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bashvga_entry();
 }

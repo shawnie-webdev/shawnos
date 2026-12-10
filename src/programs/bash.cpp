@@ -1,6 +1,7 @@
 #include "bash.hpp"
 #include "../drivers/__init__.hpp"
 #include "../libc/String.hpp"
+#include "../filesystem/VFS.hpp"
 
 // Execute one parsed shell command. Used by the SPM script runner below.
 void processCommand(ShawnOS::String& command, const char*& cursor);
@@ -80,7 +81,7 @@ void commandHelp() {
     printLine("Commands:");
     printLine("  help             Show this help");
     printLine("  clear            Clear the terminal");
-    printLine("  mount            Mount the FAT32 disk");
+    printLine("  mount <device>   Mount a disk at / (e.g. /dev/ide0n1)");
     printLine("  ls [path]        List a directory");
     printLine("  touch <file>     Create an empty file");
     printLine("  mkdir <dir>      Create a directory");
@@ -96,10 +97,10 @@ void commandHelp() {
 }
 
 void commandList(const char* path) {
-    Drivers::FAT32::DirectoryEntry entries[32];
+    FsDirectoryEntry entries[32];
     uint32_t count = 0;
 
-    if (!Drivers::FAT32::FileSystem::listDirectory(
+    if (!VFS::listDirectory(
             path, entries, 32, &count)) {
         printLine("ls: unable to read directory");
         return;
@@ -109,6 +110,8 @@ void commandList(const char* path) {
         Terminal::write(entries[i].name);
         if (entries[i].isDirectory)
             Terminal::write('/');
+        else if (entries[i].isDevice)
+            Terminal::write("  [block device]");
         else {
             Terminal::write("  ");
             Terminal::write(static_cast<int>(entries[i].size));
@@ -157,7 +160,7 @@ void commandEcho(const char* args) {
 
         const uint8_t* bytes =
             reinterpret_cast<const uint8_t*>(text.c_str());
-        if (!Drivers::FAT32::FileSystem::writeFile(
+        if (!VFS::writeFile(
                 path.c_str(), bytes, text.length())) {
             printLine("echo: could not write file");
             return;
@@ -181,7 +184,7 @@ bool runScript(const char* path) {
         return false;
     }
 
-    const int amount = Drivers::FAT32::FileSystem::readFile(
+    const int amount = VFS::readFile(
         path, scriptBuffer, sizeof(scriptBuffer) - 1u);
 
     if (amount == -2) {
@@ -253,10 +256,14 @@ void processCommand(String& command, const char*& cursor) {
         if (!Drivers::ACPI::reboot())
             printLine("reboot: ACPI reset unavailable; reboot request failed.");
     } else if (command.equals("mount")) {
-        if (Drivers::FAT32::FileSystem::mount())
-            printLine("FAT32 mounted.");
-        else
-            printLine("mount: failed (check the attached FAT32 disk).");
+        String device;
+        if (!readToken(cursor, device)) {
+            printLine("usage: mount <device> (example: mount /dev/ide0n1)");
+        } else if (VFS::mount(device.c_str(), "/")) {
+            printLine("FAT32 volume mounted at /.");
+        } else {
+            printLine("mount: failed (unknown device, unsupported filesystem, or / already mounted).");
+        }
     } else if (command.equals("ls")) {
         String path;
         if (!readToken(cursor, path))
@@ -267,7 +274,7 @@ void processCommand(String& command, const char*& cursor) {
         String path;
         if (!readToken(cursor, path))
             printLine("usage: touch <file>");
-        else if (Drivers::FAT32::FileSystem::createFile(path.c_str()))
+        else if (VFS::createFile(path.c_str()))
             printLine("File created.");
         else
             printLine("touch: could not create file.");
@@ -275,7 +282,7 @@ void processCommand(String& command, const char*& cursor) {
         String path;
         if (!readToken(cursor, path))
             printLine("usage: mkdir <directory>");
-        else if (Drivers::FAT32::FileSystem::makeDirectory(path.c_str()))
+        else if (VFS::makeDirectory(path.c_str()))
             printLine("Directory created.");
         else
             printLine("mkdir: could not create directory.");
@@ -283,7 +290,7 @@ void processCommand(String& command, const char*& cursor) {
         String path;
         if (!readToken(cursor, path))
             printLine("usage: rm <file>");
-        else if (Drivers::FAT32::FileSystem::removeFile(path.c_str()))
+        else if (VFS::removeFile(path.c_str()))
             printLine("File removed.");
         else
             printLine("rm: could not remove file.");
@@ -291,7 +298,7 @@ void processCommand(String& command, const char*& cursor) {
         String path;
         if (!readToken(cursor, path))
             printLine("usage: rmdir <directory>");
-        else if (Drivers::FAT32::FileSystem::removeDirectory(path.c_str()))
+        else if (VFS::removeDirectory(path.c_str()))
             printLine("Directory removed.");
         else
             printLine("rmdir: could not remove directory.");

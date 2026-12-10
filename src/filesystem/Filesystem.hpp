@@ -1,8 +1,21 @@
-enum class FSType = {
-    "vfs", "fat32", "sysfs", "devfs", "procfs", "vnode"
+#pragma once
+#include <stdint.h>
+
+struct FsDirectoryEntry {
+    char name[64];
+    uint32_t size;
+    bool isDirectory;
+    bool isDevice;
 };
 
-struct Filesystem {
-    Type type;          // Variable whose type is the 'Type' enum
-    String name;
-}
+class Filesystem {
+public:
+    virtual int readFile(const char*, uint8_t*, uint32_t) = 0;
+    virtual bool writeFile(const char*, const uint8_t*, uint32_t) = 0;
+    virtual bool createFile(const char*) = 0;
+    virtual bool removeFile(const char*) = 0;
+    virtual bool makeDirectory(const char*) = 0;
+    virtual bool removeDirectory(const char*) = 0;
+    virtual bool listDirectory(const char*, FsDirectoryEntry*, uint32_t, uint32_t*) = 0;
+    virtual ~Filesystem() = default;
+};
