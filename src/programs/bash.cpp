@@ -4,11 +4,10 @@
 #include "../filesystem/VFS.hpp"
 
 // Execute one parsed shell command. Used by the SPM script runner below.
-void processCommand(ShawnOS::String& command, const char*& cursor);
+void processCommand(ShawnOS::String& command, const char*& cursor, ShawnOS::String& cwd);
 
 namespace {
 using ShawnOS::String;
-using ShawnOS::StringList;
 
 void printLine(const char* text) {
     Terminal::write(text);
@@ -83,7 +82,7 @@ void commandHelp() {
     printLine("  help             Show this help");
     printLine("  clear            Clear the terminal");
     printLine("  mount <device>   Mount a disk at / (e.g. /dev/ide0n1)");
-    printLine("  ls [path]        List a directory");
+    printLine("  ls [path]        List a directory");\n    printLine("  cd [path]        Change the working directory");
     printLine("  touch <file>     Create an empty file");
     printLine("  mkdir <dir>      Create a directory");
     printLine("  rm <file>        Remove a file");
@@ -173,10 +172,97 @@ void commandEcho(const char* args) {
     Terminal::write('\n');
 }
 
+
+bool resolvePath(const String& cwd, const String& input, String& output) {
+    // Build an absolute path first. All path handling is bounded to String's
+    // 255-character payload.
+    char combined[String::MAX_CAPACITY];
+    unsigned int used = 0;
+
+    const char* source = input.c_str();
+    if (source[0] != '/') {
+        const char* current = cwd.c_str();
+        while (*current) {
+            if (used >= sizeof(combined) - 1)
+                return false;
+            combined[used++] = *current++;
+        }
+
+        if (used > 1 && combined[used - 1] != '/') {
+            if (used >= sizeof(combined) - 1)
+                return false;
+            combined[used++] = '/';
+        }
+
+        // Root already ends in '/', so don't add another separator.
+        while (*source) {
+            if (used >= sizeof(combined) - 1)
+                return false;
+            combined[used++] = *source++;
+        }
+    } else {
+        while (*source) {
+            if (used >= sizeof(combined) - 1)
+                return false;
+            combined[used++] = *source++;
+        }
+    }
+    combined[used] = 0;
+
+    // Normalize repeated '/', '.', and '..' without dynamic allocation.
+    unsigned int starts[128];
+    unsigned int lengths[128];
+    unsigned int count = 0;
+    unsigned int i = 0;
+
+    while (i < used) {
+        while (i < used && combined[i] == '/')
+            ++i;
+        if (i >= used)
+            break;
+
+        const unsigned int start = i;
+        while (i < used && combined[i] != '/')
+            ++i;
+        const unsigned int length = i - start;
+
+        if (length == 1 && combined[start] == '.')
+            continue;
+
+        if (length == 2 && combined[start] == '.' &&
+            combined[start + 1] == '.') {
+            if (count)
+                --count;
+            continue;
+        }
+
+        if (count >= 128)
+            return false;
+        starts[count] = start;
+        lengths[count] = length;
+        ++count;
+    }
+
+    output.clear();
+    if (!output.push('/'))
+        return false;
+
+    for (unsigned int part = 0; part < count; ++part) {
+        if (part && !output.push('/'))
+            return false;
+        for (unsigned int j = 0; j < lengths[part]; ++j) {
+            if (!output.push(combined[starts[part] + j]))
+                return false;
+        }
+    }
+
+    return true;
+}
+
 // SPM executes a text file as a sequence of shell commands.
 // The script is intentionally bounded because ShawnOS currently has no
 // dynamic file-backed script buffer or full Bash parser.
-bool runScript(const char* path) {
+bool runScript(const char* path, String& cwd) {
     static uint8_t scriptBuffer[4096];
     static bool scriptRunning = false;
 
@@ -212,7 +298,7 @@ bool runScript(const char* path) {
             String command;
             if (readToken(cursor, command) &&
                 command.c_str()[0] != '#') {
-                processCommand(command, cursor);
+                processCommand(command, cursor, cwd);
             }
             line.clear();
             continue;
@@ -240,7 +326,7 @@ bool runScript(const char* path) {
 }
 }
 
-void processCommand(String& command, const char*& cursor, String cwd) {
+void processCommand(String& command, const char*& cursor, String& cwd) {
     if (command.equals("help")) {
         commandHelp();
     } else if (command.equals("clear")) {
@@ -348,24 +434,30 @@ void processCommand(String& command, const char*& cursor, String cwd) {
         if (!readToken(cursor, path)) {
             printLine("usage: spm <script>");
         } else {
-            runScript(path.c_str());
+            runScript(path.c_str(), cwd);
         }
     } else if (command.equals("cd")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
+        String requested;
+        String target;
+
+        // No argument means return to the root directory.
+        if (!readToken(cursor, requested))
+            requested.append("/");
+
+        if (!resolvePath(cwd, requested, target)) {
+            printLine("cd: path is too long or invalid.");
+            return;
         }
-        if (!readToken(cursor, path)) {
-            StringList parts = path.split("/");
-            for (unsigned int i = 0; i < parts.size(); i++) {
-                String& item = parts[i];
-                if (item.equals("..")) {
-                    path.trimSuffix(path.split('/')[path.size() - 1]);
-                    /* go to parent dir */
-                } else if (item.equals(".")) {
-                    continue;
-                    /* do nothing */
-                } else {
+
+        FsDirectoryEntry entries[32];
+        uint32_t count = 0;
+        if (!VFS::listDirectory(target.c_str(), entries, 32, &count)) {
+            printLine("cd: not a directory or directory does not exist.");
+            return;
+        }
+
+        cwd = target;
+    } else {
                     if (VFS::listDirectory(path.append(item.c_str(.c_str() ) ) ) {
                         path.append(item.c_str());
                     } else {
