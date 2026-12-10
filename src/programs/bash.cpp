@@ -317,7 +317,7 @@ bool runScript(const char* path, String& cwd) {
         String command;
         if (readToken(cursor, command) &&
             command.c_str()[0] != '#') {
-            processCommand(command, cursor);
+            processCommand(command, cursor, cwd);
         }
     }
 
