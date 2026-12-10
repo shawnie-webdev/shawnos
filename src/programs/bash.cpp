@@ -8,6 +8,7 @@ void processCommand(ShawnOS::String& command, const char*& cursor);
 
 namespace {
 using ShawnOS::String;
+using ShawnOS::StringList;
 
 void printLine(const char* text) {
     Terminal::write(text);
@@ -355,11 +356,25 @@ void processCommand(String& command, const char*& cursor, String cwd) {
             path.append(cwd.c_str());
         }
         if (!readToken(cursor, path)) {
-            if path.equals("..") {
-
+            StringList parts = path.split("/");
+            for (unsigned int i = 0; i < parts.size(); i++) {
+                String& item = parts[i];
+                if (item.equals("..")) {
+                    path.trimSuffix(path.split('/')[path.size() - 1]);
+                    /* go to parent dir */
+                } else if (item.equals(".")) {
+                    continue;
+                    /* do nothing */
+                } else {
+                    if (VFS::listDirectory(path.append(item.c_str(.c_str() ) ) ) {
+                        path.append(item.c_str());
+                    } else {
+                        printLine("cd: invalid directory.");
+                        path.trimSuffix(item.c_str());
+                    }
+                }
             }
         }
-    }
     } else {
         Terminal::write("sh: command not found: ");
         Terminal::write(command.c_str());
