@@ -39,9 +39,11 @@ bool resolve(const char*p,Target*t){
 }
 bool childName(const char*mount,const char*dir,char*out,uint32_t cap){
  uint32_t d=0;while(dir[d])++d;if(d>1&&dir[d-1]=='/')--d;
- uint32_t m=0;while(mount[m])++m;if(m<=d||mount[d]!='/')return false;
- for(uint32_t i=0;i<d;++i)if(mount[i]!=dir[i])return false;
- uint32_t start=d+1,end=start;while(mount[end]&&mount[end]!='/')++end;
+ uint32_t m=0;while(mount[m])++m;
+ bool root=(d==1&&dir[0]=='/');
+ if(root){if(m<2||mount[0]!='/')return false;}
+ else {if(m<=d||mount[d]!='/')return false;for(uint32_t i=0;i<d;++i)if(mount[i]!=dir[i])return false;}
+ uint32_t start=root?1:d+1,end=start;while(mount[end]&&mount[end]!='/')++end;
  uint32_t len=end-start;if(!len||len>=cap)return false;
  for(uint32_t i=0;i<len;++i)out[i]=mount[start+i];out[len]=0;return true;
 }
