@@ -308,7 +308,7 @@ void processCommand(String& command, const char*& cursor) {
             printLine("usage: cat <file>");
         } else {
             uint8_t buffer[1024];
-            int amount = Drivers::FAT32::FileSystem::readFile(
+            int amount = VFS::readFile(
                 path.c_str(), buffer, sizeof(buffer) - 1);
             if (amount < 0) {
                 printLine("cat: could not read file.");
