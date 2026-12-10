@@ -8,16 +8,16 @@ struct FsDirectoryEntry {
     bool isDevice;
 };
 
-class Filesystem {
-public:
-    virtual int readFile(const char*, uint8_t*, uint32_t) = 0;
-    virtual bool writeFile(const char*, const uint8_t*, uint32_t) = 0;
-    virtual bool createFile(const char*) = 0;
-    virtual bool removeFile(const char*) = 0;
-    virtual bool makeDirectory(const char*) = 0;
-    virtual bool removeDirectory(const char*) = 0;
-    virtual bool listDirectory(const char*, FsDirectoryEntry*, uint32_t, uint32_t*) = 0;
-    // VFS and DevFS own static instances; filesystems are never deleted via this interface.
-    // A non-virtual destructor avoids requiring sized operator delete in the kernel.
-    ~Filesystem() = default;
+// A small callback-based filesystem interface. Implementations keep their
+// private state in context; the VFS does not need inheritance or allocation.
+struct Filesystem {
+    const char* name;
+    void* context;
+    int (*readFile)(void*, const char*, uint8_t*, uint32_t);
+    bool (*writeFile)(void*, const char*, const uint8_t*, uint32_t);
+    bool (*createFile)(void*, const char*);
+    bool (*removeFile)(void*, const char*);
+    bool (*makeDirectory)(void*, const char*);
+    bool (*removeDirectory)(void*, const char*);
+    bool (*listDirectory)(void*, const char*, FsDirectoryEntry*, uint32_t, uint32_t*);
 };

@@ -1,2 +1,2 @@
 #include "Filesystem.hpp"
-// Shared filesystem interface; implementations are in their own modules.
+// The generic filesystem interface is a plain callback descriptor.

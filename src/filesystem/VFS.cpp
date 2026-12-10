@@ -1,112 +1,76 @@
 #include "VFS.hpp"
 #include "FAT32.hpp"
 #include "DevFS.hpp"
+#include "EtcFS.hpp"
 
 namespace {
-constexpr uint32_t MAX_MOUNTS=4;
-struct Mount { char path[64]; Filesystem* fs; bool used; };
-Mount mounts[MAX_MOUNTS] = {};
-DevFS::FileSystem devfs;
-
-bool eq(const char* a,const char* b) {
-    if(!a||!b)return false;
-    while(*a&&*b&&*a==*b){++a;++b;}
-    return *a==*b;
+constexpr uint32_t MAX_MOUNTS=8;
+struct Mount {char path[64];Filesystem*fs;bool used;};
+Mount mounts[MAX_MOUNTS]={};
+bool eq(const char*a,const char*b){if(!a||!b)return false;while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
+bool copy(char*d,uint32_t cap,const char*s){if(!d||!s||!cap)return false;uint32_t i=0;while(s[i]&&i<cap-1){d[i]=s[i];++i;}if(s[i])return false;d[i]=0;return true;}
+bool validMount(const char*p){return p&&p[0]=='/'&&p[1]!=0;}
+int add(const char*p,Filesystem*f){
+ if(!p||!f)return -1;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p))return -1;
+ for(uint32_t i=0;i<MAX_MOUNTS;++i)if(!mounts[i].used){if(!copy(mounts[i].path,sizeof(mounts[i].path),p))return -1;mounts[i].fs=f;mounts[i].used=true;return (int)i;}return -1;
 }
-bool copy(char* dst,uint32_t cap,const char* src) {
-    if(!dst||!src||!cap)return false;
-    uint32_t i=0; while(src[i]&&i<cap-1){dst[i]=src[i];++i;}
-    if(src[i])return false; dst[i]=0; return true;
+int fatRead(void*,const char*p,uint8_t*b,uint32_t n){return Drivers::FAT32::FileSystem::readFile(p,b,n);}
+bool fatWrite(void*,const char*p,const uint8_t*b,uint32_t n){return Drivers::FAT32::FileSystem::writeFile(p,b,n);}
+bool fatCreate(void*,const char*p){return Drivers::FAT32::FileSystem::createFile(p);}
+bool fatRemove(void*,const char*p){return Drivers::FAT32::FileSystem::removeFile(p);}
+bool fatMkdir(void*,const char*p){return Drivers::FAT32::FileSystem::makeDirectory(p);}
+bool fatRmdir(void*,const char*p){return Drivers::FAT32::FileSystem::removeDirectory(p);}
+bool fatList(void*,const char*p,FsDirectoryEntry*out,uint32_t cap,uint32_t*n){
+ if(!out||!n)return false;Drivers::FAT32::DirectoryEntry temp[64];uint32_t limit=cap<64?cap:64,count=0;
+ if(!Drivers::FAT32::FileSystem::listDirectory(p,temp,limit,&count))return false;
+ for(uint32_t i=0;i<count;++i){uint32_t j=0;while(temp[i].name[j]&&j<sizeof(out[i].name)-1){out[i].name[j]=temp[i].name[j];++j;}out[i].name[j]=0;out[i].size=temp[i].size;out[i].isDirectory=temp[i].isDirectory;out[i].isDevice=false;}*n=count;return true;
 }
-int add(const char* path,Filesystem* fs) {
-    for(uint32_t i=0;i<MAX_MOUNTS;++i)
-        if(mounts[i].used&&eq(mounts[i].path,path))return -1;
-    for(uint32_t i=0;i<MAX_MOUNTS;++i) if(!mounts[i].used) {
-        if(!copy(mounts[i].path,sizeof(mounts[i].path),path))return -1;
-        mounts[i].fs=fs; mounts[i].used=true; return (int)i;
-    }
-    return -1;
-}
-class FAT32Backend final : public Filesystem {
-public:
- int readFile(const char*p,uint8_t*b,uint32_t n) override {
-  return Drivers::FAT32::FileSystem::readFile(p,b,n);
- }
- bool writeFile(const char*p,const uint8_t*b,uint32_t n) override {
-  return Drivers::FAT32::FileSystem::writeFile(p,b,n);
- }
- bool createFile(const char*p) override {return Drivers::FAT32::FileSystem::createFile(p);}
- bool removeFile(const char*p) override {return Drivers::FAT32::FileSystem::removeFile(p);}
- bool makeDirectory(const char*p) override {return Drivers::FAT32::FileSystem::makeDirectory(p);}
- bool removeDirectory(const char*p) override {return Drivers::FAT32::FileSystem::removeDirectory(p);}
- bool listDirectory(const char*p,FsDirectoryEntry*out,uint32_t cap,uint32_t*count) override {
-  if(!out||!count)return false;
-  Drivers::FAT32::DirectoryEntry tmp[64];
-  uint32_t limit=cap<64?cap:64;
-  if(!Drivers::FAT32::FileSystem::listDirectory(p,tmp,limit,count))return false;
-  for(uint32_t i=0;i<*count;++i){
-   uint32_t j=0;while(tmp[i].name[j]&&j<sizeof(out[i].name)-1){out[i].name[j]=tmp[i].name[j];++j;}
-   out[i].name[j]=0;out[i].size=tmp[i].size;out[i].isDirectory=tmp[i].isDirectory;out[i].isDevice=false;
-  } return true;
- }
-} fat32;
-
-struct Target { Filesystem* fs; const char* path; };
-bool resolve(const char* path,Target* out) {
- if(!path||!*path||!out)return false;
- if(path[0]!='/') {
-  for(uint32_t i=0;i<MAX_MOUNTS;++i)
-   if(mounts[i].used&&eq(mounts[i].path,"/")){out->fs=mounts[i].fs;out->path=path;return true;}
-  return false;
- }
- int best=-1;uint32_t bestLen=0;
- for(uint32_t i=0;i<MAX_MOUNTS;++i){
-  if(!mounts[i].used)continue;
-  const char*m=mounts[i].path;uint32_t n=0;
-  while(m[n]&&path[n]==m[n])++n;
-  if(m[n]||(n!=1&&path[n]&&path[n]!='/'))continue;
+Filesystem fat32={"fat32",nullptr,fatRead,fatWrite,fatCreate,fatRemove,fatMkdir,fatRmdir,fatList};
+struct Target{Filesystem*fs;const char*path;};
+bool resolve(const char*p,Target*t){
+ if(!p||!*p||!t)return false;int best=-1;uint32_t bestLen=0;
+ for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used){
+  const char*m=mounts[i].path;uint32_t n=0;while(m[n]&&p[n]==m[n])++n;
+  if(m[n]||(n!=1&&p[n]&&p[n]!='/'))continue;
   if(n>=bestLen){best=(int)i;bestLen=n;}
  }
- if(best<0)return false;
- out->fs=mounts[best].fs;
- out->path=(bestLen==1)?path:(path[bestLen]?path+bestLen:"/");
- return true;
+ if(best<0)return false;t->fs=mounts[best].fs;
+ t->path=bestLen==1?p:(p[bestLen]?p+bestLen:"/");return true;
+}
+bool childName(const char*mount,const char*dir,char*out,uint32_t cap){
+ uint32_t d=0;while(dir[d])++d;if(d>1&&dir[d-1]=='/')--d;
+ uint32_t m=0;while(mount[m])++m;if(m<=d||mount[d]!='/')return false;
+ for(uint32_t i=0;i<d;++i)if(mount[i]!=dir[i])return false;
+ uint32_t start=d+1,end=start;while(mount[end]&&mount[end]!='/')++end;
+ uint32_t len=end-start;if(!len||len>=cap)return false;
+ for(uint32_t i=0;i<len;++i)out[i]=mount[start+i];out[len]=0;return true;
 }
 }
-
-bool VFS::initialize() {
+bool VFS::initialize(){
  for(uint32_t i=0;i<MAX_MOUNTS;++i)mounts[i]={};
- if(!DevFS::initialize())return false;
- return add("/dev",&devfs)>=0;
+ if(!DevFS::initialize()||!EtcFS::initialize())return false;
+ return add("/dev",&DevFS::filesystem)>=0&&add("/etc",&EtcFS::filesystem)>=0;
 }
-bool VFS::mount(const char* device, const char* point) {
- if (!device || !point ||
-     !DevFS::isBlockDevice(device) ||
-     isMounted(point))
-  return false;
-
- if (!Drivers::FAT32::FileSystem::mount(0))
-  return false;
-
- return add(point, &fat32) >= 0;
+bool VFS::registerFilesystem(const char*p,Filesystem*f){return validMount(p)&&add(p,f)>=0;}
+bool VFS::mount(const char*device,const char*point){
+ if(!device||!point||isMounted(point)||!DevFS::isBlockDevice(device))return false;
+ if(!Drivers::FAT32::FileSystem::mount(0))return false;
+ return add(point,&fat32)>=0;
 }
-bool VFS::unmount(const char* point) {
- if(!point||eq(point,"/"))return false;
- for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,point)){
-  mounts[i]={};return true;
- } return false;
-}
-bool VFS::isMounted(const char* point) {
- if(!point)return false;
- for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,point))return true;
- return false;
-}
-int VFS::readFile(const char*p,uint8_t*b,uint32_t n){Target t;return resolve(p,&t)?t.fs->readFile(t.path,b,n):-1;}
-bool VFS::writeFile(const char*p,const uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->writeFile(t.path,b,n);}
-bool VFS::createFile(const char*p){Target t;return resolve(p,&t)&&t.fs->createFile(t.path);}
-bool VFS::removeFile(const char*p){Target t;return resolve(p,&t)&&t.fs->removeFile(t.path);}
-bool VFS::makeDirectory(const char*p){Target t;return resolve(p,&t)&&t.fs->makeDirectory(t.path);}
-bool VFS::removeDirectory(const char*p){Target t;return resolve(p,&t)&&t.fs->removeDirectory(t.path);}
-bool VFS::listDirectory(const char*p,FsDirectoryEntry*e,uint32_t n,uint32_t*c){
- Target t;return resolve(p,&t)&&t.fs->listDirectory(t.path,e,n,c);
+bool VFS::unmount(const char*p){if(!p||eq(p,"/"))return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p)){mounts[i]={};return true;}return false;}
+bool VFS::isMounted(const char*p){if(!p)return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p))return true;return false;}
+int VFS::readFile(const char*p,uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->readFile?t.fs->readFile(t.fs->context,t.path,b,n):-1;}
+bool VFS::writeFile(const char*p,const uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->writeFile&&t.fs->writeFile(t.fs->context,t.path,b,n);}
+bool VFS::createFile(const char*p){Target t;return resolve(p,&t)&&t.fs->createFile&&t.fs->createFile(t.fs->context,t.path);}
+bool VFS::removeFile(const char*p){Target t;return resolve(p,&t)&&t.fs->removeFile&&t.fs->removeFile(t.fs->context,t.path);}
+bool VFS::makeDirectory(const char*p){Target t;return resolve(p,&t)&&t.fs->makeDirectory&&t.fs->makeDirectory(t.fs->context,t.path);}
+bool VFS::removeDirectory(const char*p){Target t;return resolve(p,&t)&&t.fs->removeDirectory&&t.fs->removeDirectory(t.fs->context,t.path);}
+bool VFS::listDirectory(const char*p,FsDirectoryEntry*e,uint32_t cap,uint32_t*count){
+ Target t;if(!e||!count||!resolve(p,&t)||!t.fs->listDirectory||!t.fs->listDirectory(t.fs->context,t.path,e,cap,count))return false;
+ // Add mountpoint directories to the parent listing (e.g. /dev and /etc).
+ for(uint32_t i=0;i<MAX_MOUNTS&&*count<cap;++i)if(mounts[i].used){
+  char name[64];if(!childName(mounts[i].path,p,name,sizeof(name)))continue;
+  bool exists=false;for(uint32_t j=0;j<*count;++j)if(eq(e[j].name,name)){exists=true;break;}
+  if(exists)continue;FsDirectoryEntry&x=e[(*count)++];copy(x.name,sizeof(x.name),name);x.size=0;x.isDirectory=true;x.isDevice=false;
+ }return true;
 }
