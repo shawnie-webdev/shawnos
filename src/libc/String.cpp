@@ -339,13 +339,11 @@ void StringList::clear() {
 }
 
 const String& StringList::operator[](unsigned int index) const {
-    static const String emptyString;
-    return index < length_ ? items_[index] : emptyString;
+    return items_[index < length_ ? index : 0];
 }
 
 String& StringList::operator[](unsigned int index) {
-    static String emptyString;
-    return index < length_ ? items_[index] : emptyString;
+    return items_[index < length_ ? index : 0];
 }
 
 }
