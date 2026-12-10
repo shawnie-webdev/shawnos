@@ -253,10 +253,24 @@ void processCommand(String& command, const char*& cursor) {
         if (!Drivers::ACPI::reboot())
             printLine("reboot: ACPI reset unavailable; reboot request failed.");
     } else if (command.equals("mount")) {
-        if (Drivers::FAT32::FileSystem::mount())
-            printLine("FAT32 mounted.");
-        else
-            printLine("mount: failed (check the attached FAT32 disk).");
+        String mountblk;
+        if (!readToken(cursor, mountblk)) {
+            printLine("usage: mount <block{/dev/ide0n1}>");
+            return;
+        }
+
+        if (mountblk.equals("/dev/ide0n1")) {
+            if (Drivers::FAT32::FileSystem::mount())
+                printLine("FAT32 (/dev/ide0n1) on IDE bus 0 (ide0) as drive 1 mounted.");
+            else
+                printLine("mount: failed (check the attached FAT32 disk).");
+        } else {
+            String text;
+            text.append("mount: unknown device ");
+            text.append(mountblk.c_str());
+            printLine(text.c_str());
+        }
+
     } else if (command.equals("ls")) {
         String path;
         if (!readToken(cursor, path))
