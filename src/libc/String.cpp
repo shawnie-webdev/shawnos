@@ -160,14 +160,9 @@ String String::upper() const {
 
 String String::capitalize() const {
     String result;
-    bool first = true;
     for (unsigned int i = 0; i < length_; ++i) {
-        char c = toLower(data_[i]);
-        if (first && isAlpha(c))
-            c = toUpper(c);
+        const char c = i == 0 ? toUpper(data_[i]) : toLower(data_[i]);
         result.push(c);
-        if (!isSpace(data_[i]))
-            first = false;
     }
     return result;
 }
@@ -287,8 +282,12 @@ StringList String::split(const char* separator) const {
 
             String part;
             while (i < length_ && !isSpace(data_[i])) {
-                if (!part.push(data_[i]))
+                if (!part.push(data_[i])) {
+                    // Consume the rest of an overlong token so split always progresses.
+                    while (i < length_ && !isSpace(data_[i]))
+                        ++i;
                     break;
+                }
                 ++i;
             }
             result.push(part);
