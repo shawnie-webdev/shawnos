@@ -239,7 +239,7 @@ bool runScript(const char* path) {
 }
 }
 
-void processCommand(String& command, const char*& cursor) {
+void processCommand(String& command, const char*& cursor, String cwd) {
     if (command.equals("help")) {
         commandHelp();
     } else if (command.equals("clear")) {
@@ -266,12 +266,19 @@ void processCommand(String& command, const char*& cursor) {
         }
     } else if (command.equals("ls")) {
         String path;
-        if (!readToken(cursor, path))
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
+        if (!readToken(cursor, path)) {
             commandList("/");
-        else
+        } else {
             commandList(path.c_str());
+
     } else if (command.equals("touch")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path))
             printLine("usage: touch <file>");
         else if (VFS::createFile(path.c_str()))
@@ -280,6 +287,9 @@ void processCommand(String& command, const char*& cursor) {
             printLine("touch: could not create file.");
     } else if (command.equals("mkdir")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path))
             printLine("usage: mkdir <directory>");
         else if (VFS::makeDirectory(path.c_str()))
@@ -288,6 +298,9 @@ void processCommand(String& command, const char*& cursor) {
             printLine("mkdir: could not create directory.");
     } else if (command.equals("rm")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path))
             printLine("usage: rm <file>");
         else if (VFS::removeFile(path.c_str()))
@@ -296,6 +309,9 @@ void processCommand(String& command, const char*& cursor) {
             printLine("rm: could not remove file.");
     } else if (command.equals("rmdir")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path))
             printLine("usage: rmdir <directory>");
         else if (VFS::removeDirectory(path.c_str()))
@@ -304,6 +320,9 @@ void processCommand(String& command, const char*& cursor) {
             printLine("rmdir: could not remove directory.");
     } else if (command.equals("cat")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path)) {
             printLine("usage: cat <file>");
         } else {
@@ -322,11 +341,25 @@ void processCommand(String& command, const char*& cursor) {
         commandEcho(cursor);
     } else if (command.equals("spm")) {
         String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
         if (!readToken(cursor, path)) {
             printLine("usage: spm <script>");
         } else {
             runScript(path.c_str());
         }
+    } else if (command.equals("cd")) {
+        String path;
+        if (cwd.c_str() != "/") {
+            path.append(cwd.c_str());
+        }
+        if (!readToken(cursor, path)) {
+            if path.equals("..") {
+
+            }
+        }
+    }
     } else {
         Terminal::write("sh: command not found: ");
         Terminal::write(command.c_str());
@@ -338,8 +371,13 @@ extern "C" void bashvga_entry() {
     printLine("ShawnOS shell");
     printLine("Type 'help' for available commands.");
 
+    String cwd;
+    cwd.append("/");
+
     while (true) {
-        Terminal::write("root@shawniso:/$ ");
+        Terminal::write("root@shawniso:");
+        Terminal::write(cwd.c_str());
+        Terminal::write("$");
 
         String line;
         if (!readLine(line))
@@ -353,6 +391,6 @@ extern "C" void bashvga_entry() {
         if (!readToken(cursor, command))
             continue;
 
-        processCommand(command, cursor);
+        processCommand(command, cursor, cwd);
     };
 }
