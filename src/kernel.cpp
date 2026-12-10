@@ -60,6 +60,9 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         for (;;) asm volatile("cli; hlt");
     }
     Terminal::write("VFS initialized; /dev/ide0n1 registered.\n");
+    Terminal::write("Initalizing /etc VFS\n");
+
+
     Terminal::write("ShawnOS CLI starting...\n");
     bashvga_entry();
 }

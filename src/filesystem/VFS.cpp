@@ -79,10 +79,16 @@ bool VFS::initialize() {
  if(!DevFS::initialize())return false;
  return add("/dev",&devfs)>=0;
 }
-bool VFS::mount(const char* device,const char* point) {
- if(!device||!point||!eq(point,"/")||!DevFS::isBlockDevice(device)||isMounted("/"))return false;
- if(!Drivers::FAT32::FileSystem::mount(0))return false;
- return add("/",&fat32)>=0;
+bool VFS::mount(const char* device, const char* point) {
+ if (!device || !point ||
+     !DevFS::isBlockDevice(device) ||
+     isMounted(point))
+  return false;
+
+ if (!Drivers::FAT32::FileSystem::mount(0))
+  return false;
+
+ return add(point, &fat32) >= 0;
 }
 bool VFS::unmount(const char* point) {
  if(!point||eq(point,"/"))return false;
