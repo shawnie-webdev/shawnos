@@ -8,3 +8,5 @@
 #include "IDT.hpp"
 #include "IRQ.hpp"
 #include "../filesystem/FAT32.hpp"
+#include "../filesystem/VFS.hpp"
+#include "../filesystem/DevFS.hpp"

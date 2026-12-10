@@ -1,8 +1,2 @@
-enum class FSType = {
-    "vfs", "fat32", "sysfs", "devfs", "procfs", "vnode"
-};
-
-struct Filesystem {
-    Type type;          // Variable whose type is the 'Type' enum
-    String name;
-};
+#include "Filesystem.hpp"
+// Shared filesystem interface; implementations are in their own modules.

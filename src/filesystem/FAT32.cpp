@@ -1,5 +1,5 @@
 #include "FAT32.hpp"
-#include "../drivers/DiskATA.hpp"
+#include "DevFS.hpp"
 
 namespace {
     constexpr uint32_t SECTOR_SIZE=512;
@@ -25,10 +25,10 @@ namespace {
     uint8_t sector[SECTOR_SIZE];
 
     bool readSector(uint32_t lba,uint8_t* out) {
-        return Drivers::Disk::readSector(lba,out);
+        return DevFS::readBlock("/dev/ide0n1",lba,out);
     }
     bool writeSector(uint32_t lba,const uint8_t* in) {
-        return Drivers::Disk::writeSector(lba,in);
+        return DevFS::writeBlock("/dev/ide0n1",lba,in);
     }
     uint16_t get16(const uint8_t* p) {
         return static_cast<uint16_t>(p[0]|(static_cast<uint16_t>(p[1])<<8));
