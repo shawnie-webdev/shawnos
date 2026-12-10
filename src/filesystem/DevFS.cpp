@@ -19,6 +19,10 @@ bool equal(const char* a, const char* b) {
 const char* trim(const char* p) {
     if (!p) return "";
     while (*p == '/') ++p;
+    // Accept both the device node's full VFS path (/dev/ide0n1)
+    // and its DevFS-relative name (ide0n1).
+    if (p[0] == 'd' && p[1] == 'e' && p[2] == 'v' && p[3] == '/')
+        p += 4;
     return p;
 }
 int lookup(const char* path) {
