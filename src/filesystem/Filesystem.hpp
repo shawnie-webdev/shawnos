@@ -17,5 +17,7 @@ public:
     virtual bool makeDirectory(const char*) = 0;
     virtual bool removeDirectory(const char*) = 0;
     virtual bool listDirectory(const char*, FsDirectoryEntry*, uint32_t, uint32_t*) = 0;
-    virtual ~Filesystem() = default;
+    // VFS and DevFS own static instances; filesystems are never deleted via this interface.
+    // A non-virtual destructor avoids requiring sized operator delete in the kernel.
+    ~Filesystem() = default;
 };
