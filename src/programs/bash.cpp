@@ -333,7 +333,6 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
         Terminal::clear();
     } else if (command.equals("exit")) {
         printLine("Leaving ShawnOS shell.");
-        return;
     } else if (command.equals("shutdown")) {
         printLine("ShawnOS: requesting ACPI shutdown...");
         if (!Drivers::ACPI::shutdown())
@@ -352,125 +351,103 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
             printLine("mount: failed (unknown device, unsupported filesystem, or / already mounted).");
         }
     } else if (command.equals("ls")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
+        String requested;
+        String target;
+        if (!readToken(cursor, requested))
+            requested = cwd;
+        if (!resolvePath(cwd, requested, target)) {
+            printLine("ls: invalid or overlong path.");
+            return;
         }
-        if (!readToken(cursor, path)) {
-            commandList("/");
-        } else {
-            commandList(path.c_str());
-
-    } else if (command.equals("touch")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path))
-            printLine("usage: touch <file>");
-        else if (VFS::createFile(path.c_str()))
-            printLine("File created.");
-        else
-            printLine("touch: could not create file.");
-    } else if (command.equals("mkdir")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path))
-            printLine("usage: mkdir <directory>");
-        else if (VFS::makeDirectory(path.c_str()))
-            printLine("Directory created.");
-        else
-            printLine("mkdir: could not create directory.");
-    } else if (command.equals("rm")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path))
-            printLine("usage: rm <file>");
-        else if (VFS::removeFile(path.c_str()))
-            printLine("File removed.");
-        else
-            printLine("rm: could not remove file.");
-    } else if (command.equals("rmdir")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path))
-            printLine("usage: rmdir <directory>");
-        else if (VFS::removeDirectory(path.c_str()))
-            printLine("Directory removed.");
-        else
-            printLine("rmdir: could not remove directory.");
-    } else if (command.equals("cat")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path)) {
-            printLine("usage: cat <file>");
-        } else {
-            uint8_t buffer[1024];
-            int amount = VFS::readFile(
-                path.c_str(), buffer, sizeof(buffer) - 1);
-            if (amount < 0) {
-                printLine("cat: could not read file.");
-            } else {
-                buffer[amount] = 0;
-                Terminal::write(reinterpret_cast<const char*>(buffer));
-                Terminal::write('\n');
-            }
-        }
-    } else if (command.equals("echo")) {
-        commandEcho(cursor);
-    } else if (command.equals("spm")) {
-        String path;
-        if (cwd.c_str() != "/") {
-            path.append(cwd.c_str());
-        }
-        if (!readToken(cursor, path)) {
-            printLine("usage: spm <script>");
-        } else {
-            runScript(path.c_str(), cwd);
-        }
+        commandList(target.c_str());
     } else if (command.equals("cd")) {
         String requested;
         String target;
-
-        // No argument means return to the root directory.
         if (!readToken(cursor, requested))
             requested.append("/");
-
         if (!resolvePath(cwd, requested, target)) {
             printLine("cd: path is too long or invalid.");
             return;
         }
-
         FsDirectoryEntry entries[32];
         uint32_t count = 0;
         if (!VFS::listDirectory(target.c_str(), entries, 32, &count)) {
             printLine("cd: not a directory or directory does not exist.");
             return;
         }
-
         cwd = target;
-    } else {
-                    if (VFS::listDirectory(path.append(item.c_str(.c_str() ) ) ) {
-                        path.append(item.c_str());
-                    } else {
-                        printLine("cd: invalid directory.");
-                        path.trimSuffix(item.c_str());
-                    }
-                }
+    } else if (command.equals("touch") || command.equals("mkdir") ||
+               command.equals("rm") || command.equals("rmdir") ||
+               command.equals("cat")) {
+        String requested;
+        String path;
+        if (!readToken(cursor, requested)) {
+            if (command.equals("touch"))
+                printLine("usage: touch <file>");
+            else if (command.equals("mkdir"))
+                printLine("usage: mkdir <directory>");
+            else if (command.equals("rm"))
+                printLine("usage: rm <file>");
+            else if (command.equals("rmdir"))
+                printLine("usage: rmdir <directory>");
+            else
+                printLine("usage: cat <file>");
+            return;
+        }
+        if (!resolvePath(cwd, requested, path)) {
+            printLine("path: path is too long or invalid.");
+            return;
+        }
+
+        if (command.equals("touch")) {
+            if (VFS::createFile(path.c_str()))
+                printLine("File created.");
+            else
+                printLine("touch: could not create file.");
+        } else if (command.equals("mkdir")) {
+            if (VFS::makeDirectory(path.c_str()))
+                printLine("Directory created.");
+            else
+                printLine("mkdir: could not create directory.");
+        } else if (command.equals("rm")) {
+            if (VFS::removeFile(path.c_str()))
+                printLine("File removed.");
+            else
+                printLine("rm: could not remove file.");
+        } else if (command.equals("rmdir")) {
+            if (VFS::removeDirectory(path.c_str()))
+                printLine("Directory removed.");
+            else
+                printLine("rmdir: could not remove directory.");
+        } else {
+            uint8_t buffer[1024];
+            int amount = VFS::readFile(path.c_str(), buffer, sizeof(buffer) - 1);
+            if (amount < 0) {
+                printLine("cat: could not read file.");
+            } else {
+                buffer[amount] = 0;
+                Terminal::write(reinterpret_cast<const char*>(buffer));
+                Terminal::write('\\n');
             }
         }
+    } else if (command.equals("echo")) {
+        commandEcho(cursor);
+    } else if (command.equals("spm")) {
+        String requested;
+        String path;
+        if (!readToken(cursor, requested)) {
+            printLine("usage: spm <script>");
+            return;
+        }
+        if (!resolvePath(cwd, requested, path)) {
+            printLine("spm: invalid or overlong script path.");
+            return;
+        }
+        runScript(path.c_str(), cwd);
     } else {
         Terminal::write("sh: command not found: ");
         Terminal::write(command.c_str());
-        Terminal::write('\n');
+        Terminal::write('\\n');
     }
 }
 
