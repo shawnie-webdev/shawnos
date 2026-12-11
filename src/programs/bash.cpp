@@ -82,7 +82,8 @@ void commandHelp() {
     printLine("  help             Show this help");
     printLine("  clear            Clear the terminal");
     printLine("  mount <device>   Mount a disk at / (e.g. /dev/ide0n1)");
-    printLine("  ls [path]        List a directory");\n    printLine("  cd [path]        Change the working directory");
+    printLine("  ls [path]        List a directory");
+    printLine("  cd [path]        Change the working directory");
     printLine("  touch <file>     Create an empty file");
     printLine("  mkdir <dir>      Create a directory");
     printLine("  rm <file>        Remove a file");
@@ -427,7 +428,7 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
             } else {
                 buffer[amount] = 0;
                 Terminal::write(reinterpret_cast<const char*>(buffer));
-                Terminal::write('\\n');
+                Terminal::write('\n');
             }
         }
     } else if (command.equals("echo")) {
@@ -447,7 +448,7 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
     } else {
         Terminal::write("sh: command not found: ");
         Terminal::write(command.c_str());
-        Terminal::write('\\n');
+        Terminal::write('\n');
     }
 }
 
