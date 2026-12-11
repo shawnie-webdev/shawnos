@@ -1,137 +1,226 @@
-
+#include "DisplayHDMI.hpp"
 #include "../boot/Multiboot2.hpp"
+#include "Font8x8.hpp"
 #include <stdint.h>
 
-using namespace ShawnOS::Boot;
+namespace {
+volatile uint8_t* framebufferAddress = nullptr;
+uint8_t framebufferBpp = 0;
+uint8_t bytesPerPixel = 0;
+uint32_t framebufferPitch = 0;
+uint32_t framebufferWidth = 0;
+uint32_t framebufferHeight = 0;
 
-struct Color3 {
-    uint8_t r, g, b;
-};
+uint8_t redPosition = 0;
+uint8_t greenPosition = 0;
+uint8_t bluePosition = 0;
+uint8_t redSize = 0;
+uint8_t greenSize = 0;
+uint8_t blueSize = 0;
 
-class DisplayHDMI {
-private:
-    volatile uint8_t* address = nullptr;
+bool displayReady = false;
 
-    uint8_t bpp = 0;
-    uint32_t pitch = 0;
-    uint32_t width = 0;
-    uint32_t height = 0;
+uint32_t scaleChannel(uint8_t value, uint8_t bits) {
+    const uint32_t maximum = (1u << bits) - 1u;
+    return (static_cast<uint32_t>(value) * maximum + 127u) / 255u;
+}
 
-    uint8_t red = 0;
-    uint8_t green = 0;
-    uint8_t blue = 0;
+uint32_t packColor(Color3 color) {
+    const uint32_t red = scaleChannel(color.r, redSize);
+    const uint32_t green = scaleChannel(color.g, greenSize);
+    const uint32_t blue = scaleChannel(color.b, blueSize);
 
-    uint8_t redSize = 0;
-    uint8_t greenSize = 0;
-    uint8_t blueSize = 0;
+    return (red << redPosition) |
+           (green << greenPosition) |
+           (blue << bluePosition);
+}
+}
 
-public:
-    bool initialize() {
-        const auto* fb = framebuffer();
+bool DisplayHDMI::initialize() {
+    displayReady = false;
+    framebufferAddress = nullptr;
 
-        if (!fb || !fb->pixels)
-            return false;
+    const auto* fb = ShawnOS::Boot::framebuffer();
+    if (!fb || !fb->pixels || !fb->hasRGBInfo || fb->type != 1)
+        return false;
 
-        address = fb->pixels;
+    if (fb->bpp != 24 && fb->bpp != 32)
+        return false;
 
-        bpp = fb->bpp;
-        pitch = fb->pitch;
-        width = fb->width;
-        height = fb->height;
+    const uint8_t pixelBytes = static_cast<uint8_t>(fb->bpp / 8);
+    if (fb->width == 0 || fb->height == 0 ||
+        fb->pitch < static_cast<uint64_t>(fb->width) * pixelBytes)
+        return false;
 
-        red = fb->rgb.redPosition;
-        green = fb->rgb.greenPosition;
-        blue = fb->rgb.bluePosition;
+    const auto& rgb = fb->rgb;
+    if (rgb.redMaskSize == 0 || rgb.greenMaskSize == 0 ||
+        rgb.blueMaskSize == 0 || rgb.redMaskSize > 8 ||
+        rgb.greenMaskSize > 8 || rgb.blueMaskSize > 8)
+        return false;
 
-        redSize = fb->rgb.redMaskSize;
-        greenSize = fb->rgb.greenMaskSize;
-        blueSize = fb->rgb.blueMaskSize;
+    if (static_cast<unsigned>(rgb.redPosition) + rgb.redMaskSize > fb->bpp ||
+        static_cast<unsigned>(rgb.greenPosition) + rgb.greenMaskSize > fb->bpp ||
+        static_cast<unsigned>(rgb.bluePosition) + rgb.blueMaskSize > fb->bpp)
+        return false;
 
-        if (bpp != 24 && bpp != 32)
-            return false;
+    framebufferAddress = fb->pixels;
+    framebufferBpp = fb->bpp;
+    bytesPerPixel = pixelBytes;
+    framebufferPitch = fb->pitch;
+    framebufferWidth = fb->width;
+    framebufferHeight = fb->height;
 
-        if (fb->type != 1)
-            return false;
+    redPosition = rgb.redPosition;
+    greenPosition = rgb.greenPosition;
+    bluePosition = rgb.bluePosition;
+    redSize = rgb.redMaskSize;
+    greenSize = rgb.greenMaskSize;
+    blueSize = rgb.blueMaskSize;
 
-        if (redSize == 0 || greenSize == 0 || blueSize == 0 ||
-            redSize > 8 || greenSize > 8 || blueSize > 8)
-            return false;
+    displayReady = true;
+    return true;
+}
 
-        if (red + redSize > bpp ||
-            green + greenSize > bpp ||
-            blue + blueSize > bpp)
-            return false;
+bool DisplayHDMI::isInitialized() {
+    return displayReady;
+}
 
-        return true;
-    }
+uint32_t DisplayHDMI::getWidth() {
+    return framebufferWidth;
+}
 
-    bool isValidPos(int x, int y) const {
-        return x >= 0 && x < static_cast<int>(width) &&
-               y >= 0 && y < static_cast<int>(height);
-    }
+uint32_t DisplayHDMI::getHeight() {
+    return framebufferHeight;
+}
 
-    uint32_t getPixelAddress(uint32_t x, uint32_t y) const {
-        return (y * pitch) + (x * (bpp / 8));
-    }
+uint8_t DisplayHDMI::getBitsPerPixel() {
+    return framebufferBpp;
+}
 
-    void setBit(volatile uint8_t* pixels,
-                uint32_t bitIndex, bool value) {
-        uint32_t byteIndex = bitIndex / 8;
-        uint8_t bitOffset = bitIndex % 8;
+bool DisplayHDMI::isValidPos(int x, int y) {
+    return displayReady && x >= 0 && y >= 0 &&
+           static_cast<uint32_t>(x) < framebufferWidth &&
+           static_cast<uint32_t>(y) < framebufferHeight;
+}
 
-        uint8_t mask = static_cast<uint8_t>(1u << bitOffset);
+uint32_t DisplayHDMI::getPixelAddress(uint32_t x, uint32_t y) {
+    if (!displayReady || x >= framebufferWidth || y >= framebufferHeight)
+        return 0;
 
-        if (value)
-            pixels[byteIndex] |= mask;
-        else
-            pixels[byteIndex] &= static_cast<uint8_t>(~mask);
-    }
+    const uint64_t offset =
+        static_cast<uint64_t>(y) * framebufferPitch +
+        static_cast<uint64_t>(x) * bytesPerPixel;
 
-    void setPixelRGB(uint32_t x, uint32_t y, Color3 color) {
-        if (!address || !isValidPos(x, y))
-            return;
+    return offset <= 0xFFFFFFFFull ? static_cast<uint32_t>(offset) : 0;
+}
 
-        uint32_t pixelOffset = getPixelAddress(x, y);
+void DisplayHDMI::setPixelRGB(uint32_t x, uint32_t y, Color3 color) {
+    if (!displayReady || x >= framebufferWidth || y >= framebufferHeight)
+        return;
 
-        // Convert 8-bit color channels to their framebuffer bit widths.
-        uint32_t r = (color.r * ((1u << redSize) - 1)) / 255;
-        uint32_t g = (color.g * ((1u << greenSize) - 1)) / 255;
-        uint32_t b = (color.b * ((1u << blueSize) - 1)) / 255;
+    const uint64_t offset =
+        static_cast<uint64_t>(y) * framebufferPitch +
+        static_cast<uint64_t>(x) * bytesPerPixel;
 
-        // Assemble the pixel according to the framebuffer's RGB positions.
-        uint32_t pixel =
-            (r << red) |
-            (g << green) |
-            (b << blue);
+    const uint32_t packed = packColor(color);
+    for (uint8_t i = 0; i < bytesPerPixel; ++i)
+        framebufferAddress[offset + i] =
+            static_cast<uint8_t>((packed >> (i * 8u)) & 0xFFu);
+}
 
-        // Write the pixel in little-endian byte order (x86).
-        uint8_t bytesPerPixel = bpp / 8;
+void DisplayHDMI::fillRect(
+    int x, int y, uint32_t width, uint32_t height, Color3 color
+) {
+    if (!displayReady || width == 0 || height == 0)
+        return;
 
-        for (uint8_t i = 0; i < bytesPerPixel; i++) {
-            address[pixelOffset + i] =
-                static_cast<uint8_t>(pixel >> (i * 8));
+    const int64_t left = x < 0 ? 0 : x;
+    const int64_t top = y < 0 ? 0 : y;
+    const int64_t rightCandidate = static_cast<int64_t>(x) + width;
+    const int64_t bottomCandidate = static_cast<int64_t>(y) + height;
+    const uint32_t right = static_cast<uint32_t>(
+        rightCandidate > framebufferWidth ? framebufferWidth : rightCandidate);
+    const uint32_t bottom = static_cast<uint32_t>(
+        bottomCandidate > framebufferHeight ? framebufferHeight : bottomCandidate);
+
+    if (left >= right || top >= bottom)
+        return;
+
+    for (uint32_t py = static_cast<uint32_t>(top); py < bottom; ++py)
+        for (uint32_t px = static_cast<uint32_t>(left); px < right; ++px)
+            setPixelRGB(px, py, color);
+}
+
+void DisplayHDMI::drawCharacter(
+    int x, int y, char character, Color3 foreground, Color3 background
+) {
+    if (!displayReady)
+        return;
+
+    const uint8_t glyphIndex = static_cast<uint8_t>(character);
+    const uint8_t* glyph = font8x8_basic[glyphIndex];
+
+    for (uint32_t row = 0; row < 8; ++row) {
+        const uint8_t bits = glyph[row];
+        for (uint32_t column = 0; column < 8; ++column) {
+            const bool set = (bits & (1u << column)) != 0;
+            const int px = x + static_cast<int>(column);
+            const int py = y + static_cast<int>(row);
+
+            if (px >= 0 && py >= 0 &&
+                static_cast<uint32_t>(px) < framebufferWidth &&
+                static_cast<uint32_t>(py) < framebufferHeight)
+                setPixelRGB(static_cast<uint32_t>(px),
+                            static_cast<uint32_t>(py),
+                            set ? foreground : background);
         }
     }
-};
+}
 
-/* TODO
-* 1. Stage 1 — Framebuffer initialization
+void DisplayHDMI::drawText(
+    int x, int y, const char* text, Color3 foreground, Color3 background
+) {
+    if (!text)
+        return;
 
-Get the framebuffer information from GRUB and initialize the framebuffer driver.
-2. Stage 2 — Pixel operations
+    int cursorX = x;
+    int cursorY = y;
 
-Implement putPixel(), clear(), drawRect(), drawLine().
-3. Stage 3 — Font rendering
+    while (*text) {
+        if (*text == '\\n') {
+            cursorX = x;
+            cursorY += 8;
+        } else if (*text == '\\r') {
+            cursorX = x;
+        } else {
+            drawCharacter(cursorX, cursorY, *text, foreground, background);
+            cursorX += 8;
+        }
+        ++text;
+    }
+}
 
-Implement a PSF2 loader and drawChar() / drawText().
-4. Stage 4 — Graphics terminal
+void DisplayHDMI::clear(Color3 color) {
+    fillRect(0, 0, framebufferWidth, framebufferHeight, color);
+}
 
-Replace your VGA terminal with a framebuffer-backed terminal while preserving its existing API where practical.
-5. Stage 5 — Double buffering
+void DisplayHDMI::scrollUp(uint32_t pixelRows, Color3 background) {
+    if (!displayReady || pixelRows == 0)
+        return;
 
-Render into a RAM buffer and copy the completed frame to the framebuffer to reduce flickering.
-6. Stage 6 — Graphical environment
+    if (pixelRows >= framebufferHeight) {
+        clear(background);
+        return;
+    }
 
-Build windows, buttons, mouse support, and eventually a desktop.
+    const uint64_t bytesToMove =
+        static_cast<uint64_t>(framebufferHeight - pixelRows) * framebufferPitch;
+    const uint64_t sourceOffset =
+        static_cast<uint64_t>(pixelRows) * framebufferPitch;
 
-*/
+    for (uint64_t i = 0; i < bytesToMove; ++i)
+        framebufferAddress[i] = framebufferAddress[sourceOffset + i];
+
+    fillRect(0, static_cast<int>(framebufferHeight - pixelRows),
+             framebufferWidth, pixelRows, background);
+}
