@@ -134,21 +134,28 @@ void DisplayHDMI::fillRect(
     if (!displayReady || width == 0 || height == 0)
         return;
 
-    const int64_t left = x < 0 ? 0 : x;
-    const int64_t top = y < 0 ? 0 : y;
-    const int64_t rightCandidate = static_cast<int64_t>(x) + width;
-    const int64_t bottomCandidate = static_cast<int64_t>(y) + height;
-    const uint32_t right = static_cast<uint32_t>(
-        rightCandidate > framebufferWidth ? framebufferWidth : rightCandidate);
-    const uint32_t bottom = static_cast<uint32_t>(
-        bottomCandidate > framebufferHeight ? framebufferHeight : bottomCandidate);
+    const int64_t leftCandidate = x;
+    const int64_t topCandidate = y;
+    const int64_t rightCandidate = leftCandidate + width;
+    const int64_t bottomCandidate = topCandidate + height;
+
+    const int64_t left = leftCandidate < 0 ? 0 : leftCandidate;
+    const int64_t top = topCandidate < 0 ? 0 : topCandidate;
+    const int64_t right = rightCandidate > framebufferWidth
+        ? framebufferWidth : rightCandidate;
+    const int64_t bottom = bottomCandidate > framebufferHeight
+        ? framebufferHeight : bottomCandidate;
 
     if (left >= right || top >= bottom)
         return;
 
-    for (uint32_t py = static_cast<uint32_t>(top); py < bottom; ++py)
-        for (uint32_t px = static_cast<uint32_t>(left); px < right; ++px)
+    for (uint32_t py = static_cast<uint32_t>(top);
+         py < static_cast<uint32_t>(bottom); ++py) {
+        for (uint32_t px = static_cast<uint32_t>(left);
+             px < static_cast<uint32_t>(right); ++px) {
             setPixelRGB(px, py, color);
+        }
+    }
 }
 
 void DisplayHDMI::drawCharacter(
@@ -187,10 +194,10 @@ void DisplayHDMI::drawText(
     int cursorY = y;
 
     while (*text) {
-        if (*text == '\\n') {
+        if (*text == '\n') {
             cursorX = x;
             cursorY += 8;
-        } else if (*text == '\\r') {
+        } else if (*text == '\r') {
             cursorX = x;
         } else {
             drawCharacter(cursorX, cursorY, *text, foreground, background);
