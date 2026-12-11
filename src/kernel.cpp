@@ -6,27 +6,73 @@
 #include "filesystem/VFS.hpp"
 #include "boot/Multiboot2.hpp"
 #include <stdint.h>
-extern "C" void kernel_entry(uint32_t magic,uint32_t multibootAddress){
- Drivers::IDT::initialize();Terminal::write("IDT initialized.\n");
- Drivers::IRQ::initialize();Terminal::write("PIC remapped; IRQs masked until registered.\n");
- Drivers::Keyboard::initialize();
- if(Drivers::ACPI::initialize())Terminal::write("ACPI: initialized.\n");else Terminal::write("ACPI: tables or S5 sleep state unavailable.\n");
- if(!ShawnOS::Boot::initialize(magic,multibootAddress)){Terminal::write("ERROR: invalid Multiboot2 information or framebuffer tag.\n");for(;;)asm volatile("cli; hlt");}
- Terminal::write("Multiboot2 initialized.\n");
- const auto* fb=ShawnOS::Boot::framebuffer();
- Terminal::write("Framebuffer: ");Terminal::write(static_cast<int>(fb->width));Terminal::write("x");Terminal::write(static_cast<int>(fb->height));Terminal::write(" ");Terminal::write(static_cast<int>(fb->bpp));Terminal::write("bpp\n");
- Terminal::write("Initializing physical memory manager...\n");
- if(!PMM::initialize(multibootAddress)){Terminal::write("ERROR: PMM could not read the Multiboot memory map.\n");for(;;)asm volatile("cli; hlt");}
- Terminal::write("PMM initialized. Free 4 KiB pages: ");Terminal::write(static_cast<int>(PMM::getFreePageCount()));Terminal::write("\n");
- Terminal::write("Initializing paging (identity map: 128 MiB)...\n");
- if(!VMM::initialize()){Terminal::write("ERROR: paging initialization failed.\n");for(;;)asm volatile("cli; hlt");}
- Terminal::write("Paging enabled.\n");
- if(!ShawnOS::Boot::mapFramebuffer())Terminal::write("WARNING: framebuffer mapping failed.\n");
- else Terminal::write("Framebuffer mapped.\n");
- Terminal::write("Initializing kernel heap...\n");
- if(!Heap::initialize()){Terminal::write("ERROR: kernel heap initialization failed.\n");for(;;)asm volatile("cli; hlt");}
- Terminal::write("Kernel heap initialized.\nInitializing VFS, DevFS, and EtcFS...\n");
- if(!VFS::initialize()){Terminal::write("ERROR: VFS initialization failed.\n");for(;;)asm volatile("cli; hlt");}
- Terminal::write("VFS initialized; /dev and /etc registered.\nShawnOS CLI starting...\n");
- bashvga_entry();
+
+namespace {
+[[noreturn]] void haltKernel() {
+    for (;;)
+        asm volatile("cli; hlt");
+}
+}
+
+extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
+    // Bring up interrupt and input infrastructure before graphics.
+    Drivers::IDT::initialize();
+    Drivers::IRQ::initialize();
+    Drivers::Keyboard::initialize();
+    const bool acpiReady = Drivers::ACPI::initialize();
+
+    // Parse Multiboot2 before the PMM/VMM setup.
+    if (!ShawnOS::Boot::initialize(magic, multibootAddress))
+        haltKernel();
+
+    if (!PMM::initialize(multibootAddress))
+        haltKernel();
+
+    if (!VMM::initialize())
+        haltKernel();
+
+    if (!ShawnOS::Boot::mapFramebuffer())
+        haltKernel();
+
+    // The terminal must not write to the framebuffer until it is mapped
+    // and the pixel format has been validated.
+    if (!DisplayHDMI::initialize())
+        haltKernel();
+
+    Terminal::clear();
+    Terminal::write("ShawnOS framebuffer console initialized.\n");
+    Terminal::write("Display: ");
+    Terminal::write(static_cast<int>(DisplayHDMI::getWidth()));
+    Terminal::write("x");
+    Terminal::write(static_cast<int>(DisplayHDMI::getHeight()));
+    Terminal::write(" ");
+    Terminal::write(static_cast<int>(DisplayHDMI::getBitsPerPixel()));
+    Terminal::write("bpp\n");
+
+    Terminal::write("IDT initialized.\n");
+    Terminal::write("PIC remapped; IRQs masked until registered.\n");
+    Terminal::write(acpiReady
+        ? "ACPI: initialized.\n"
+        : "ACPI: tables or S5 sleep state unavailable.\n");
+
+    Terminal::write("Physical memory manager initialized. Free 4 KiB pages: ");
+    Terminal::write(static_cast<int>(PMM::getFreePageCount()));
+    Terminal::write("\nPaging enabled.\n");
+
+    Terminal::write("Framebuffer mapped; initializing kernel heap...\n");
+    if (!Heap::initialize()) {
+        Terminal::write("ERROR: kernel heap initialization failed.\n");
+        haltKernel();
+    }
+
+    Terminal::write("Kernel heap initialized.\n");
+    Terminal::write("Initializing VFS, DevFS, and EtcFS...\n");
+    if (!VFS::initialize()) {
+        Terminal::write("ERROR: VFS initialization failed.\n");
+        haltKernel();
+    }
+
+    Terminal::write("VFS initialized; /dev and /etc registered.\n");
+    Terminal::write("ShawnOS CLI starting...\n");
+    bash_entry();
 }
