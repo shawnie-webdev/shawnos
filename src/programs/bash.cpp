@@ -452,7 +452,7 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
     }
 }
 
-extern "C" void bashvga_entry() {
+extern "C" void bash_entry() {
     printLine("ShawnOS shell");
     printLine("Type 'help' for available commands.");
 
