@@ -2,15 +2,28 @@ BITS 32
 
 ; Multiboot v1 header
 section .multiboot
-align 4
+align 8
 
-MAGIC    equ 0x1BADB002
-FLAGS    equ 0x00000003
-CHECKSUM equ -(MAGIC + FLAGS)
+header_start:
+    dd 0xE85250D6
+    dd 0
+    dd header_end - header_start
+    dd -(0xE85250D6 + (header_end - header_start))
 
-dd MAGIC
-dd FLAGS
-dd CHECKSUM
+    ; Request a 1024x768x32 framebuffer. Optional: GRUB may choose another mode.
+    align 8
+    dw 5
+    dw 1
+    dd 20
+    dd 1024
+    dd 768
+    dd 32
+
+    align 8
+    dw 0
+    dw 0
+    dd 8
+header_end:
 
 section .text
 global _start
@@ -20,7 +33,7 @@ _start:
     cli
     cld
 
-    ; Preserve the Multiboot values before using EAX for segment setup.
+    ; Preserve the Multiboot2 values before using EAX for segment setup.
     mov [boot_magic], eax
     mov [boot_info], ebx
 
