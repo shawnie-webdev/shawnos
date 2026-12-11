@@ -53,12 +53,7 @@ _start:
     mov esp, stack_top
     and esp, 0xFFFFFFF0
 
-    ; Clear the VGA text buffer before the C++ kernel writes to it.
-    mov edi, 0xB8000
-    mov ecx, 80 * 25
-    mov ax, 0x0F20
-    rep stosw
-
+    ; The kernel switches to the Multiboot2 framebuffer after paging setup.
     ; Keep the stack 16-byte aligned at the call boundary.
     sub esp, 8
 
