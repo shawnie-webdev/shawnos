@@ -1,3 +1,3 @@
 #pragma once
 
-extern "C" void bashvga_entry();
+extern "C" void bash_entry();
