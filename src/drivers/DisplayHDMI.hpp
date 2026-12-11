@@ -1,52 +1,31 @@
+#pragma once
+
 #include <stdint.h>
 
 struct Color3 {
-    uint8_t r, g, b;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
 };
 
+// Framebuffer-backed display driver. The name is retained for compatibility;
+// this driver operates on the Multiboot2 linear framebuffer, not HDMI registers.
 class DisplayHDMI {
-private:
-    volatile uint8_t* address;
-
-    uint8_t bpp;
-    uint32_t pitch;
-    uint32_t width;
-    uint32_t height;
-
-    uint8_t red;
-    uint8_t green;
-    uint8_t blue;
-
-    uint8_t redSize;
-    uint8_t greenSize;
-    uint8_t blueSize;
-
 public:
-    bool initialize();
-    bool isValidPos(int x, int y);
-    uint32_t getPixelAddress(uint32_t x, uint32_t y);
-    void setBit(volatile uint8_t* pixels, uint32_t bitIndex, bool value);
-    void setPixelRGB(uint32_t x, uint32_t y, Color3 color);
+    static bool initialize();
+    static bool isInitialized();
+
+    static uint32_t getWidth();
+    static uint32_t getHeight();
+    static uint8_t getBitsPerPixel();
+
+    static bool isValidPos(int x, int y);
+    static uint32_t getPixelAddress(uint32_t x, uint32_t y);
+
+    static void setPixelRGB(uint32_t x, uint32_t y, Color3 color);
+    static void fillRect(int x, int y, uint32_t width, uint32_t height, Color3 color);
+    static void drawCharacter(int x, int y, char character, Color3 foreground, Color3 background);
+    static void drawText(int x, int y, const char* text, Color3 foreground, Color3 background);
+    static void clear(Color3 color);
+    static void scrollUp(uint32_t pixelRows, Color3 background);
 };
-
-/* TODO
-* 1. Stage 1 — Framebuffer initialization
-
-Get the framebuffer information from GRUB and initialize the framebuffer driver.
-2. Stage 2 — Pixel operations
-
-Implement putPixel(), clear(), drawRect(), drawLine().
-3. Stage 3 — Font rendering
-
-Implement a PSF2 loader and drawChar() / drawText().
-4. Stage 4 — Graphics terminal
-
-Replace your VGA terminal with a framebuffer-backed terminal while preserving its existing API where practical.
-5. Stage 5 — Double buffering
-
-Render into a RAM buffer and copy the completed frame to the framebuffer to reduce flickering.
-6. Stage 6 — Graphical environment
-
-Build windows, buttons, mouse support, and eventually a desktop.
-
-*/
