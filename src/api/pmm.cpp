@@ -8,31 +8,33 @@ namespace {
     constexpr uint32_t MAX_PAGES = PMM::MAX_PAGES;
     constexpr uint32_t BITMAP_WORDS = (MAX_PAGES + 31u) / 32u;
 
-    struct __attribute__((packed)) MultibootInfo {
-        uint32_t flags;
-        uint32_t memLower;
-        uint32_t memUpper;
-        uint32_t bootDevice;
-        uint32_t commandLine;
-        uint32_t modulesCount;
-        uint32_t modulesAddress;
-        uint8_t symbols[16];
-        uint32_t mmapLength;
-        uint32_t mmapAddress;
+    struct __attribute__((packed)) Multiboot2Info {
+        uint32_t totalSize;
+        uint32_t reserved;
     };
 
-    struct __attribute__((packed)) MultibootMemoryMapEntry {
+    struct __attribute__((packed)) Multiboot2Tag {
+        uint32_t type;
         uint32_t size;
+    };
+
+    struct __attribute__((packed)) Multiboot2MemoryMapTag {
+        Multiboot2Tag tag;
+        uint32_t entrySize;
+        uint32_t entryVersion;
+    };
+
+    struct __attribute__((packed)) Multiboot2MemoryMapEntry {
         uint64_t baseAddress;
         uint64_t length;
         uint32_t type;
+        uint32_t reserved;
     };
 
-    struct __attribute__((packed)) MultibootModule {
+    struct __attribute__((packed)) Multiboot2ModuleTag {
+        Multiboot2Tag tag;
         uint32_t start;
         uint32_t end;
-        uint32_t string;
-        uint32_t reserved;
     };
 
     // A page is allocatable only when usable=1, used=0, reserved=0.
@@ -78,7 +80,8 @@ namespace {
             if (!bitGet(usableBitmap, page))
                 ++managedPages;
             bitSet(usableBitmap, page);
-            if (bitGet(usedBitmap, page)) {
+            if (bitGet(usedBitmap, page) &&
+                !bitGet(reservedBitmap, page)) {
                 bitClear(usedBitmap, page);
                 ++freePages;
             }
@@ -127,72 +130,87 @@ namespace PMM {
             return false;
 
         const auto* info =
-            reinterpret_cast<const MultibootInfo*>(multibootInfoAddress);
-
-        // Multiboot info flag bit 6 means mmap_length/mmap_addr are valid.
-        if ((info->flags & (1u << 6)) == 0 ||
-            info->mmapAddress == 0 || info->mmapLength < 24u) {
-            return false;
-        }
-
-        const uint32_t mmapStart = info->mmapAddress;
-        if (info->mmapLength > 0xFFFFFFFFu - mmapStart)
+            reinterpret_cast<const Multiboot2Info*>(multibootInfoAddress);
+        if (info->totalSize < 16u ||
+            info->totalSize > 16u * 1024u * 1024u ||
+            multibootInfoAddress > 0xFFFFFFFFu - info->totalSize)
             return false;
 
-        const uint32_t mmapEnd = mmapStart + info->mmapLength;
-        uint32_t cursor = mmapStart;
+        const uint32_t infoEnd = multibootInfoAddress + info->totalSize;
+        uint32_t cursor = multibootInfoAddress + sizeof(Multiboot2Info);
+        bool foundMemoryMap = false;
+        uint32_t moduleCount = 0;
 
-        while (cursor < mmapEnd) {
-            if (mmapEnd - cursor < sizeof(uint32_t))
+        while (cursor <= infoEnd && infoEnd - cursor >= sizeof(Multiboot2Tag)) {
+            const auto* tag = reinterpret_cast<const Multiboot2Tag*>(cursor);
+            if (tag->size < sizeof(Multiboot2Tag) ||
+                tag->size > infoEnd - cursor)
                 return false;
 
-            const auto* entry =
-                reinterpret_cast<const MultibootMemoryMapEntry*>(cursor);
+            if (tag->type == 0)
+                break;
 
-            if (entry->size < 20u)
+            if (tag->type == 6) {
+                if (tag->size < sizeof(Multiboot2MemoryMapTag))
+                    return false;
+                const auto* mmap =
+                    reinterpret_cast<const Multiboot2MemoryMapTag*>(tag);
+                if (mmap->entrySize < sizeof(Multiboot2MemoryMapEntry) ||
+                    mmap->entrySize == 0)
+                    return false;
+
+                uint32_t entryOffset = sizeof(Multiboot2MemoryMapTag);
+                while (entryOffset <= tag->size &&
+                       tag->size - entryOffset >= mmap->entrySize) {
+                    const auto* entry =
+                        reinterpret_cast<const Multiboot2MemoryMapEntry*>(
+                            cursor + entryOffset);
+                    if (entry->type == 1u)
+                        markUsable(entry->baseAddress, entry->length);
+                    entryOffset += mmap->entrySize;
+                }
+                foundMemoryMap = true;
+            } else if (tag->type == 3) {
+                if (tag->size < sizeof(Multiboot2ModuleTag))
+                    return false;
+                const auto* module =
+                    reinterpret_cast<const Multiboot2ModuleTag*>(tag);
+                if (module->end > module->start)
+                    reserveRange(module->start, module->end);
+                ++moduleCount;
+            } else if (tag->type == 8) {
+                // Reserve a framebuffer if it happens to overlap managed RAM.
+                if (tag->size >= 32u) {
+                    const uint8_t* raw =
+                        reinterpret_cast<const uint8_t*>(tag);
+                    const uint64_t address =
+                        *reinterpret_cast<const uint64_t*>(raw + 8);
+                    const uint32_t pitch =
+                        *reinterpret_cast<const uint32_t*>(raw + 16);
+                    const uint32_t height =
+                        *reinterpret_cast<const uint32_t*>(raw + 24);
+                    const uint64_t bytes =
+                        static_cast<uint64_t>(pitch) * height;
+                    if (bytes != 0 && address + bytes >= address)
+                        reserveRange(address, address + bytes);
+                }
+            }
+
+            const uint32_t advance = (tag->size + 7u) & ~7u;
+            if (advance < tag->size || advance > infoEnd - cursor)
                 return false;
-
-            const uint32_t entryBytes = entry->size + sizeof(uint32_t);
-            if (entryBytes < entry->size || entryBytes > mmapEnd - cursor)
-                return false;
-
-            if (entry->type == 1u)
-                markUsable(entry->baseAddress, entry->length);
-
-            cursor += entryBytes;
+            cursor += advance;
         }
 
-        // Keep low memory, the kernel image, and bootloader data unavailable.
+        if (!foundMemoryMap)
+            return false;
+
+        // Reserve low memory, kernel image, and the complete Multiboot2 block.
         reserveRange(0, 0x00100000u);
         reserveRange(
             reinterpret_cast<uint32_t>(&_kernel_start),
             reinterpret_cast<uint32_t>(&_kernel_end));
-
-        reserveRange(
-            multibootInfoAddress,
-            static_cast<uint64_t>(multibootInfoAddress) + sizeof(MultibootInfo));
-
-        reserveRange(mmapStart, mmapEnd);
-
-        // Reserve module descriptors and module payloads, if present.
-        if (info->modulesCount != 0 && info->modulesAddress != 0 &&
-            info->modulesCount <= 1024u) {
-            const uint64_t modulesBytes =
-                static_cast<uint64_t>(info->modulesCount) *
-                sizeof(MultibootModule);
-
-            reserveRange(
-                info->modulesAddress,
-                static_cast<uint64_t>(info->modulesAddress) + modulesBytes);
-
-            const auto* modules =
-                reinterpret_cast<const MultibootModule*>(info->modulesAddress);
-
-            for (uint32_t i = 0; i < info->modulesCount; ++i) {
-                if (modules[i].end > modules[i].start)
-                    reserveRange(modules[i].start, modules[i].end);
-            }
-        }
+        reserveRange(multibootInfoAddress, infoEnd);
 
         return true;
     }

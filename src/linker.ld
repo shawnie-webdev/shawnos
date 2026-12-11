@@ -5,7 +5,7 @@ SECTIONS
     . = 1M;
     _kernel_start = .;
 
-    .multiboot ALIGN(4) :
+    .multiboot ALIGN(8) :
     {
         KEEP(*(.multiboot))
     }
