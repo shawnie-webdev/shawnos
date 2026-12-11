@@ -48,19 +48,19 @@ void putCharacter(char character) {
     if (columnCount == 0 || rows() == 0)
         return;
 
-    if (character == '\\n') {
+    if (character == '\n') {
         cursorColumn = 0;
         ++cursorRow;
         scrollIfNeeded();
         return;
     }
 
-    if (character == '\\r') {
+    if (character == '\r') {
         cursorColumn = 0;
         return;
     }
 
-    if (character == '\\b') {
+    if (character == '\b') {
         if (cursorColumn > 0) {
             --cursorColumn;
         } else if (cursorRow > 0) {
@@ -74,7 +74,7 @@ void putCharacter(char character) {
         return;
     }
 
-    if (character == '\\t') {
+    if (character == '\t') {
         const uint32_t spaces = 4u - (cursorColumn % 4u);
         for (uint32_t i = 0; i < spaces; ++i)
             putCharacter(' ');
