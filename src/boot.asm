@@ -1,6 +1,6 @@
 BITS 32
 
-; Multiboot v1 header
+; Multiboot2 header
 section .multiboot
 align 8
 
@@ -13,7 +13,7 @@ header_start:
     ; Request a 1024x768x32 framebuffer. Optional: GRUB may choose another mode.
     align 8
     dw 5
-    dw 1
+    dw 0
     dd 20
     dd 1024
     dd 768
