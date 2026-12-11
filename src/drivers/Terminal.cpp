@@ -40,6 +40,16 @@ void drawAtCursor(char character) {
     );
 }
 
+void drawCursor() {
+    DisplayHDMI::fillRect(
+        static_cast<int>(cursorColumn * FONT_WIDTH),
+        static_cast<int>(cursorRow * FONT_HEIGHT + FONT_HEIGHT - 1),
+        FONT_WIDTH,
+        1,
+        TERMINAL_FOREGROUND
+    );
+}
+
 void putCharacter(char character) {
     if (!DisplayHDMI::isInitialized())
         return;
@@ -49,14 +59,18 @@ void putCharacter(char character) {
         return;
 
     if (character == '\n') {
+        drawAtCursor(' ');
         cursorColumn = 0;
         ++cursorRow;
         scrollIfNeeded();
+        drawCursor();
         return;
     }
 
     if (character == '\r') {
+        drawAtCursor(' ');
         cursorColumn = 0;
+        drawCursor();
         return;
     }
 
@@ -71,6 +85,7 @@ void putCharacter(char character) {
         }
 
         drawAtCursor(' ');
+        drawCursor();
         return;
     }
 
@@ -99,6 +114,8 @@ void putCharacter(char character) {
         ++cursorRow;
         scrollIfNeeded();
     }
+
+    drawCursor();
 }
 
 void writeUnsigned(uint32_t number) {
@@ -143,8 +160,10 @@ void Terminal::setCursor(int x, int y) {
         static_cast<uint32_t>(y) >= rowCount)
         return;
 
+    drawAtCursor(' ');
     cursorColumn = static_cast<uint32_t>(x);
     cursorRow = static_cast<uint32_t>(y);
+    drawCursor();
 }
 
 void Terminal::clear() {
@@ -154,4 +173,5 @@ void Terminal::clear() {
     DisplayHDMI::clear(TERMINAL_BACKGROUND);
     cursorColumn = 0;
     cursorRow = 0;
+    drawCursor();
 }
