@@ -1,6 +1,7 @@
 #pragma once
 
 /* ShawnOS public driver interfaces */
+#include "DisplayHDMI.hpp"
 #include "Terminal.hpp"
 #include "ACPI.hpp"
 #include "Keyboard.hpp"
