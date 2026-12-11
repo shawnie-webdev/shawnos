@@ -80,7 +80,8 @@ namespace {
             if (!bitGet(usableBitmap, page))
                 ++managedPages;
             bitSet(usableBitmap, page);
-            if (bitGet(usedBitmap, page)) {
+            if (bitGet(usedBitmap, page) &&
+                !bitGet(reservedBitmap, page)) {
                 bitClear(usedBitmap, page);
                 ++freePages;
             }
