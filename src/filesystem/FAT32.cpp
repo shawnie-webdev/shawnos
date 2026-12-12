@@ -346,10 +346,11 @@ bool Drivers::FAT32::FileSystem::mount(const char* devicePath, uint32_t partitio
 
     uint32_t start=partitionLba;
     bool hasBpb=(get16(boot+11)==512 && boot[13]!=0);
-    if(partitionLba==0 && !hasBpb) {
+    // A registered partition device is already offset by DevFS. Its sector 0
+    // is the FAT volume boot record, never an MBR; do not parse it as a disk.
+    if(!isPartition && partitionLba==0 && !hasBpb) {
         if(boot[510]!=0x55 || boot[511]!=0xAA)
-            return fail("sector 0 has no MBR signature or FAT BPB");
-
+            return fail("whole-disk sector 0 has no MBR signature");
         bool found=false;
         for(int i=0;i<4;++i) {
             uint8_t* p=boot+446+i*16;
@@ -363,6 +364,8 @@ bool Drivers::FAT32::FileSystem::mount(const char* devicePath, uint32_t partitio
             return fail("MBR has no FAT32 partition (types 0x0B/0x0C)");
         if(!readSector(start,boot))
             return fail("ATA read failed at MBR partition start");
+    } else if(isPartition && !hasBpb) {
+        return fail("partition boot sector has no valid FAT32 BPB; partition may be unformatted");
     }
 
     if(boot[510]!=0x55 || boot[511]!=0xAA)
