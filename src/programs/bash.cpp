@@ -182,8 +182,6 @@ void commandDreg(const char* args) {
         Terminal::write('\n');
         return;
     }
-    if (action.equals("set") || action.equals("update")) {
-
     if (action.equals("lookup")) {
         String keyword;
         if (!readToken(args, keyword) || keyword.empty()) {
