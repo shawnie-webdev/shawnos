@@ -70,40 +70,40 @@ void registerDisplayKeys() {
     key.type = KeyType::ROKey;
     key.valueType = RegistryValueType::IntegerGetter;
 
-    key.key = "pixelwidth";
+    key.key = "display/pixel-width";
     key.dataintGetter = regPixelWidth;
     dreg.attach(key);
 
-    key.key = "pixelheight";
+    key.key = "display/pixel-height";
     key.dataintGetter = regPixelHeight;
     dreg.attach(key);
 
-    key.key = "textcolumns";
+    key.key = "display/text-cols";
     key.dataintGetter = regTextColumns;
     dreg.attach(key);
 
-    key.key = "textrows";
+    key.key = "display/text-rows";
     key.dataintGetter = regTextRows;
     dreg.attach(key);
 
     // Numeric Backend values: None=0, Auto=1, Framebuffer=2, VGATextMode=3.
-    key.key = "currentdispmode";
+    key.key = "display/currentdispmode";
     key.dataintGetter = regCurrentMode;
     dreg.attach(key);
 
-    key.key = "bitsperpixel";
+    key.key = "display/framebuffer/bpp";
     key.dataintGetter = regBitsPerPixel;
     dreg.attach(key);
 
-    key.key = "framebufferpitch";
+    key.key = "display/framebuffer/pitch";
     key.dataintGetter = regPitch;
     dreg.attach(key);
 
-    key.key = "displayinitialized";
+    key.key = "display/initialized";
     key.dataintGetter = regInitialized;
     dreg.attach(key);
 
-    key.key = "framebufferactive";
+    key.key = "display/framebuffer/active";
     key.dataintGetter = regFramebufferActive;
     dreg.attach(key);
 }

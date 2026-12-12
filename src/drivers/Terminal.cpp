@@ -55,6 +55,7 @@ void putCharacter(char character) {
     }
 
     if (character == '\b') {
+        drawAtCursor(' ');
         if (cursorColumn > 0) {
             --cursorColumn;
         } else if (cursorRow > 0) {
