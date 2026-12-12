@@ -1,5 +1,6 @@
 #include "Terminal.hpp"
 #include "Display.hpp"
+#include "../libc/Registry.hpp"
 #include <stdint.h>
 
 namespace {
@@ -8,6 +9,10 @@ constexpr Color3 TERMINAL_FOREGROUND = { 190, 235, 195 };
 
 uint32_t cursorColumn = 0;
 uint32_t cursorRow = 0;
+int scaleX = 1, scaleY = 1;
+bool setFontSizeKey(int v) { return Terminal::setFontSize(v); }
+bool setScaleXKey(int v) { return Terminal::setScaleX(v); }
+bool setScaleYKey(int v) { return Terminal::setScaleY(v); }
 
 void scrollIfNeeded() {
     const uint32_t lineCount = Display::getRows();
@@ -103,6 +108,24 @@ void writeUnsigned(uint32_t number) {
         writeUnsigned(number / 10);
     putCharacter(static_cast<char>('0' + (number % 10)));
 }
+}
+
+bool Terminal::initialize() {
+    if (!Display::isInitialized()) return false;
+    ShawnOS::Key k{}; k.type = ShawnOS::KeyType::RWKey; k.valueType = ShawnOS::RegistryValueType::IntegerSetter;
+    k.key = "terminal/font-size"; k.dataint = 1; k.dataintSetter = setFontSizeKey; if (!ShawnOS::dreg.attach(k)) return false;
+    k.key = "terminal/scale-x"; k.dataint = 1; k.dataintSetter = setScaleXKey; if (!ShawnOS::dreg.attach(k)) return false;
+    k.key = "terminal/scale-y"; k.dataint = 1; k.dataintSetter = setScaleYKey; if (!ShawnOS::dreg.attach(k)) return false;
+    return true;
+}
+bool Terminal::setFontSize(int v) { return v >= 1 && v <= 4 && setScaleX(v) && setScaleY(v); }
+bool Terminal::setScaleX(int v) {
+    if (v < 1 || v > 4 || !Display::setTextScale(v, scaleY)) return false;
+    scaleX = v; cursorColumn = cursorRow = 0; Terminal::clear(); return true;
+}
+bool Terminal::setScaleY(int v) {
+    if (v < 1 || v > 4 || !Display::setTextScale(scaleX, v)) return false;
+    scaleY = v; cursorColumn = cursorRow = 0; Terminal::clear(); return true;
 }
 
 void Terminal::write(char character) {
