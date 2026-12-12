@@ -1,189 +1,30 @@
 #include "Registry.hpp"
+#include "../filesystem/VFS.hpp"
 
 namespace ShawnOS {
-
 namespace {
-bool textEquals(const char* left, const char* right) {
-    if (!left || !right)
-        return false;
-
-    unsigned int i = 0;
-    while (left[i] && right[i]) {
-        if (left[i] != right[i])
-            return false;
-        ++i;
-    }
-    return left[i] == right[i];
+bool equals(const char* a,const char* b){if(!a||!b)return false;while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
+bool copy(char*d,unsigned int cap,const char*s){if(!d||!s||!cap)return false;unsigned int n=0;while(s[n]){if(n+1>=cap)return false;++n;}for(unsigned int i=0;i<n;++i)d[i]=s[i];d[n]=0;return true;}
+bool persistenceReady=false,loadingRegistry=false;
+bool put(char*b,unsigned int cap,unsigned int&n,char c){if(n+1>=cap)return false;b[n++]=c;b[n]=0;return true;}
+bool text(char*b,unsigned int cap,unsigned int&n,const char*s){if(!s)return false;while(*s)if(!put(b,cap,n,*s++))return false;return true;}
+bool number(char*b,unsigned int cap,unsigned int&n,int v){char tmp[12];unsigned int k=0,m;if(v<0){if(!put(b,cap,n,'-'))return false;m=static_cast<unsigned int>(-(v+1))+1u;}else m=static_cast<unsigned int>(v);do{tmp[k++]=static_cast<char>('0'+m%10u);m/=10u;}while(m);while(k)if(!put(b,cap,n,tmp[--k]))return false;return true;}
+bool parse(const char*s,int&v){if(!s||!*s)return false;bool neg=false;if(*s=='-'||*s=='+'){neg=*s=='-';++s;}if(!*s)return false;unsigned int n=0,lim=neg?2147483648u:2147483647u;for(;*s;++s){if(*s<'0'||*s>'9')return false;unsigned int d=*s-'0';if(n>(lim-d)/10u)return false;n=n*10u+d;}v=neg?(n==2147483648u?(-2147483647-1):-static_cast<int>(n)):static_cast<int>(n);return true;}
 }
-
-bool copyText(char* destination, unsigned int capacity, const char* source) {
-    if (!destination || !source || capacity == 0)
-        return false;
-
-    unsigned int length = 0;
-    while (source[length]) {
-        if (length + 1 >= capacity)
-            return false;
-        ++length;
-    }
-
-    for (unsigned int i = 0; i < length; ++i)
-        destination[i] = source[i];
-    destination[length] = '\0';
-    return true;
-}
-}
-
 Registry dreg;
-
-void Registry::initialize() {
-    count_ = 0;
-}
-
-bool Registry::attach(const Key& key) {
-    if (!key.key || key.key[0] == '\0' || count_ >= MAX_KEYS)
-        return false;
-    if (contains(key.key))
-        return false;
-
-    const unsigned int index = count_;
-    Key stored = key;
-
-    switch (key.valueType) {
-        case RegistryValueType::Integer:
-            break;
-        case RegistryValueType::String:
-            if (!copyText(stringValues_[index], MAX_STRING_LENGTH, key.datachr))
-                return false;
-            stored.datachr = stringValues_[index];
-            break;
-        case RegistryValueType::IntegerGetter:
-            if (!key.dataintGetter)
-                return false;
-            break;
-        case RegistryValueType::IntegerSetter:
-            if (!key.dataintSetter) return false;
-            break;
-        case RegistryValueType::Command:
-            if (!key.command)
-                return false;
-            break;
-        default:
-            return false;
-    }
-
-    keys_[count_++] = stored;
-    return true;
-}
-
-const Key* Registry::lookup(const char* name) const {
-    if (!name || name[0] == '\0')
-        return nullptr;
-
-    for (unsigned int i = 0; i < count_; ++i) {
-        if (textEquals(keys_[i].key, name))
-            return &keys_[i];
-    }
-    return nullptr;
-}
-
-const Key* Registry::getKey(const char* name) const {
-    return lookup(name);
-}
-
-const Key* Registry::at(unsigned int index) const {
-    return index < count_ ? &keys_[index] : nullptr;
-}
-
-bool Registry::contains(const char* name) const {
-    return lookup(name) != nullptr;
-}
-
-bool Registry::getInt(const char* name, int* output) const {
-    if (!output)
-        return false;
-    const Key* key = lookup(name);
-    if (!key)
-        return false;
-
-    switch (key->valueType) {
-        case RegistryValueType::Integer:
-            *output = key->dataint;
-            return true;
-        case RegistryValueType::IntegerGetter:
-            if (!key->dataintGetter)
-                return false;
-            *output = key->dataintGetter();
-            return true;
-        case RegistryValueType::IntegerSetter:
-            *output = key->dataint;
-            return true;
-        default:
-            return false;
-    }
-}
-
-bool Registry::getString(const char* name, const char** output) const {
-    if (!output)
-        return false;
-    const Key* key = lookup(name);
-    if (!key || key->valueType != RegistryValueType::String)
-        return false;
-    *output = key->datachr;
-    return true;
-}
-
-bool Registry::updateInt(const char* name, int value) {
-    Key* key = const_cast<Key*>(lookup(name));
-    if (!key || key->type != KeyType::RWKey)
-        return false;
-    if (key->valueType == RegistryValueType::IntegerSetter) {
-        if (!key->dataintSetter || !key->dataintSetter(value)) return false;
-        key->dataint = value;
-        return true;
-    }
-    if (key->valueType != RegistryValueType::Integer) return false;
-    key->dataint = value;
-    return true;
-}
-
-bool Registry::updateString(const char* name, const char* value) {
-    Key* key = const_cast<Key*>(lookup(name));
-    if (!key || key->type != KeyType::RWKey ||
-        key->valueType != RegistryValueType::String || !value)
-        return false;
-
-    const unsigned int index = static_cast<unsigned int>(key - keys_);
-    if (index >= count_ ||
-        !copyText(stringValues_[index], MAX_STRING_LENGTH, value))
-        return false;
-
-    key->datachr = stringValues_[index];
-    return true;
-}
-
-bool Registry::execute(
-    const char* name,
-    const char* args,
-    int* output
-) const {
-    const Key* key = lookup(name);
-    if (!key || key->valueType != RegistryValueType::Command ||
-        !key->command)
-        return false;
-
-    const int result = key->command(args ? args : "");
-    if (output)
-        *output = result;
-    return true;
-}
-
-unsigned int Registry::size() const {
-    return count_;
-}
-
-unsigned int Registry::capacity() const {
-    return MAX_KEYS;
-}
-
+void Registry::initialize(){count_=0;persistenceReady=false;loadingRegistry=false;}
+bool Registry::attach(const Key&key){if(!key.key||!key.key[0]||count_>=MAX_KEYS||contains(key.key))return false;unsigned int i=count_;Key k=key;switch(key.valueType){case RegistryValueType::Integer:break;case RegistryValueType::String:if(!copy(stringValues_[i],MAX_STRING_LENGTH,key.datachr))return false;k.datachr=stringValues_[i];break;case RegistryValueType::IntegerGetter:if(!key.dataintGetter)return false;break;case RegistryValueType::IntegerSetter:if(!key.dataintSetter)return false;break;case RegistryValueType::Command:if(!key.command)return false;break;default:return false;}keys_[count_++]=k;return true;}
+const Key* Registry::lookup(const char*n)const{if(!n||!*n)return nullptr;for(unsigned int i=0;i<count_;++i)if(equals(keys_[i].key,n))return &keys_[i];return nullptr;}
+const Key* Registry::getKey(const char*n)const{return lookup(n);}
+const Key* Registry::at(unsigned int i)const{return i<count_?&keys_[i]:nullptr;}
+bool Registry::contains(const char*n)const{return lookup(n)!=nullptr;}
+bool Registry::getInt(const char*n,int*out)const{if(!out)return false;const Key*k=lookup(n);if(!k)return false;switch(k->valueType){case RegistryValueType::Integer:case RegistryValueType::IntegerSetter:*out=k->dataint;return true;case RegistryValueType::IntegerGetter:if(!k->dataintGetter)return false;*out=k->dataintGetter();return true;default:return false;}}
+bool Registry::getString(const char*n,const char**out)const{if(!out)return false;const Key*k=lookup(n);if(!k||k->valueType!=RegistryValueType::String)return false;*out=k->datachr;return true;}
+bool Registry::save(const char*path)const{if(!path||!*path)return false;static char buf[4096];unsigned int n=0;buf[0]=0;for(unsigned int i=0;i<count_;++i){const Key&k=keys_[i];if(k.type!=KeyType::RWKey||(k.valueType!=RegistryValueType::Integer&&k.valueType!=RegistryValueType::IntegerSetter&&k.valueType!=RegistryValueType::String))continue;if(!put(buf,sizeof(buf),n,k.valueType==RegistryValueType::String?'s':'i')||!put(buf,sizeof(buf),n,':')||!text(buf,sizeof(buf),n,k.key)||!put(buf,sizeof(buf),n,'='))return false;if(k.valueType==RegistryValueType::String){const char*s=k.datachr?k.datachr:"";while(*s){if(*s=='\n'||*s=='\r'||!put(buf,sizeof(buf),n,*s++))return false;}}else if(!number(buf,sizeof(buf),n,k.dataint))return false;if(!put(buf,sizeof(buf),n,'\n'))return false;}return VFS::writeFile(path,reinterpret_cast<const uint8_t*>(buf),n);}
+bool Registry::load(const char*path){if(!path||!*path)return false;static uint8_t buf[4096];int size=VFS::readFile(path,buf,sizeof(buf)-1);if(size==-1){persistenceReady=true;if(!save(path)){persistenceReady=false;return false;}return true;}if(size<0)return false;buf[size]=0;loadingRegistry=true;unsigned int p=0;while(p<static_cast<unsigned int>(size)){unsigned int e=p;while(e<static_cast<unsigned int>(size)&&buf[e]!='\n'&&buf[e]!='\r')++e;if(e-p>=4&&(buf[p]=='i'||buf[p]=='s')&&buf[p+1]==':'){unsigned int q=p+2;while(q<e&&buf[q]!='=')++q;if(q<e){char key[128],val[256];unsigned int kl=q-p-2,vl=e-q-1;if(kl&&kl<sizeof(key)&&vl<sizeof(val)){for(unsigned int j=0;j<kl;++j)key[j]=buf[p+2+j];key[kl]=0;for(unsigned int j=0;j<vl;++j)val[j]=buf[q+1+j];val[vl]=0;if(buf[p]=='s')updateString(key,val);else{int v;if(parse(val,v))updateInt(key,v);}}}}p=e;while(p<static_cast<unsigned int>(size)&&(buf[p]=='\n'||buf[p]=='\r'))++p;}loadingRegistry=false;persistenceReady=true;return true;}
+bool Registry::updateInt(const char*n,int v){Key*k=const_cast<Key*>(lookup(n));if(!k||k->type!=KeyType::RWKey||(k->valueType!=RegistryValueType::Integer&&k->valueType!=RegistryValueType::IntegerSetter))return false;int old=k->dataint;if(k->valueType==RegistryValueType::IntegerSetter&&(!k->dataintSetter||!k->dataintSetter(v)))return false;k->dataint=v;if(persistenceReady&&!loadingRegistry&&!save()){k->dataint=old;if(k->valueType==RegistryValueType::IntegerSetter)k->dataintSetter(old);return false;}return true;}
+bool Registry::updateString(const char*n,const char*v){Key*k=const_cast<Key*>(lookup(n));if(!k||k->type!=KeyType::RWKey||k->valueType!=RegistryValueType::String||!v)return false;unsigned int i=static_cast<unsigned int>(k-keys_);char old[MAX_STRING_LENGTH];if(i>=count_||!copy(old,sizeof(old),stringValues_[i])||!copy(stringValues_[i],MAX_STRING_LENGTH,v))return false;k->datachr=stringValues_[i];if(persistenceReady&&!loadingRegistry&&!save()){copy(stringValues_[i],MAX_STRING_LENGTH,old);k->datachr=stringValues_[i];return false;}return true;}
+bool Registry::execute(const char*n,const char*a,int*out)const{const Key*k=lookup(n);if(!k||k->valueType!=RegistryValueType::Command||!k->command)return false;int r=k->command(a?a:"");if(out)*out=r;return true;}
+unsigned int Registry::size()const{return count_;}
+unsigned int Registry::capacity()const{return MAX_KEYS;}
 }
