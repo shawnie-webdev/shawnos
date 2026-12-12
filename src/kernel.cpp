@@ -16,7 +16,9 @@ namespace {
 }
 
 extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
+    // Registry storage is zero-initialized; reset it before drivers register keys.
     ShawnOS::dreg.initialize();
+
     Drivers::IDT::initialize();
     Drivers::IRQ::initialize();
     Drivers::Keyboard::initialize();
@@ -31,8 +33,8 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     if (!VMM::initialize())
         haltKernel();
 
-    // Framebuffer mapping is optional: Display's Auto backend will use VGA
-    // text mode if a usable Multiboot2 framebuffer is not available.
+    // Initialize the selected display backend before writing to the terminal.
+    // Terminal is the text-console layer on top of Display, not a hardware backend.
     ShawnOS::Boot::mapFramebuffer();
 
     if (!Display::initialize(Display::Backend::Auto))
@@ -42,9 +44,9 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     Terminal::write("ShawnOS display initialized.\n");
     Terminal::write("Backend: ");
     Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
-        ? "Framebuffer (HDMI/output managed by firmware)\n"
+        ? "Framebuffer\n"
         : "VGA text mode\n");
-    Terminal::write("Display: ");
+    Terminal::write("Resolution: ");
     Terminal::write(static_cast<int>(Display::getWidth()));
     Terminal::write("x");
     Terminal::write(static_cast<int>(Display::getHeight()));
