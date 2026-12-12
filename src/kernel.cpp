@@ -80,25 +80,25 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     }
 
     bool firstBoot=false;
-    Terminal::write("Checking system disk and partition table...\\n");
+    Terminal::write("Checking system disk and partition table...\n");
     if (!DevFS::prepareBlankDisk(&firstBoot)) {
         Terminal::write("ERROR: disk has no supported MBR partition table or ATA initialization failed.\\n");
         haltKernel();
     }
     if (firstBoot) {
-        Terminal::write("First boot detected: creating MBR partition table...\\n");
+        Terminal::write("First boot detected: creating MBR partition table...\n");
         Terminal::write("Created /dev/ide0n1p1.\\n");
-        Terminal::write("Formatting root partition as FAT32...\\n");
+        Terminal::write("Formatting root partition as FAT32...\n");
         if (!Drivers::FAT32::format("/dev/ide0n1p1")) {
-            Terminal::write("ERROR: first-boot FAT32 formatting failed.\\n");
+            Terminal::write("ERROR: first-boot FAT32 formatting failed.\n");
             haltKernel();
         }
-        Terminal::write("First-boot disk preparation complete.\\n");
+        Terminal::write("First-boot disk preparation complete.\n");
     } else {
-        Terminal::write("Existing MBR detected; preserving disk contents.\\n");
+        Terminal::write("Existing MBR detected; preserving disk contents.\n");
     }
 
-    Terminal::write("Mounting root partition from /dev/ide0n1p1...\\n");
+    Terminal::write("Mounting root partition from /dev/ide0n1p1...\n");
     if (!VFS::mount("/dev/ide0n1p1", "/")) {
         Terminal::write("ERROR: root FAT32 partition mount failed.\n");
         Terminal::write("FAT32 mount diagnostic: ");
