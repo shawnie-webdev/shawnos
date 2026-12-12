@@ -77,10 +77,21 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
     }
 
-    Terminal::write("Initializing root partition.\n");
-    VFS::mount("/dev/ide0n1", "/");
-
-    Terminal::write("VFS initialized; /dev and /etc registered.\n");
+    Terminal::write("Mounting root partition from /dev/ide0n1...\n");
+    if (!VFS::mount("/dev/ide0n1", "/")) {
+        Terminal::write("ERROR: root FAT32 partition mount failed.\n");
+        haltKernel();
+    }
+    FsDirectoryEntry etcEntries[8];
+    uint32_t etcCount = 0;
+    if (!VFS::listDirectory("/etc", etcEntries, 8, &etcCount) &&
+        !VFS::makeDirectory("/etc")) {
+        Terminal::write("ERROR: could not create /etc on root partition.\n");
+        haltKernel();
+    }
+    if (!ShawnOS::dreg.load())
+        Terminal::write("WARNING: registry configuration could not be loaded.\n");
+    Terminal::write("VFS initialized; /etc is persistent on the root partition.\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bash_entry();
 }
