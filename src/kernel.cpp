@@ -15,13 +15,11 @@ namespace {
 }
 
 extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
-    // Bring up interrupt and input infrastructure before graphics.
     Drivers::IDT::initialize();
     Drivers::IRQ::initialize();
     Drivers::Keyboard::initialize();
     const bool acpiReady = Drivers::ACPI::initialize();
 
-    // Parse Multiboot2 before the PMM/VMM setup.
     if (!ShawnOS::Boot::initialize(magic, multibootAddress))
         haltKernel();
 
@@ -31,23 +29,24 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     if (!VMM::initialize())
         haltKernel();
 
-    if (!ShawnOS::Boot::mapFramebuffer())
-        haltKernel();
+    // Framebuffer mapping is optional: Display's Auto backend will use VGA
+    // text mode if a usable Multiboot2 framebuffer is not available.
+    ShawnOS::Boot::mapFramebuffer();
 
-    // The terminal must not write to the framebuffer until it is mapped
-    // and the pixel format has been validated.
-    if (!DisplayHDMI::initialize())
+    if (!Display::initialize(Display::Backend::Auto))
         haltKernel();
 
     Terminal::clear();
-    Terminal::write("ShawnOS framebuffer console initialized.\n");
+    Terminal::write("ShawnOS display initialized.\n");
+    Terminal::write("Backend: ");
+    Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
+        ? "Framebuffer (HDMI/output managed by firmware)\n"
+        : "VGA text mode\n");
     Terminal::write("Display: ");
-    Terminal::write(static_cast<int>(DisplayHDMI::getWidth()));
+    Terminal::write(static_cast<int>(Display::getWidth()));
     Terminal::write("x");
-    Terminal::write(static_cast<int>(DisplayHDMI::getHeight()));
-    Terminal::write(" ");
-    Terminal::write(static_cast<int>(DisplayHDMI::getBitsPerPixel()));
-    Terminal::write("bpp\n");
+    Terminal::write(static_cast<int>(Display::getHeight()));
+    Terminal::write("\n");
 
     Terminal::write("IDT initialized.\n");
     Terminal::write("PIC remapped; IRQs masked until registered.\n");
@@ -59,7 +58,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     Terminal::write(static_cast<int>(PMM::getFreePageCount()));
     Terminal::write("\nPaging enabled.\n");
 
-    Terminal::write("Framebuffer mapped; initializing kernel heap...\n");
+    Terminal::write("Initializing kernel heap...\n");
     if (!Heap::initialize()) {
         Terminal::write("ERROR: kernel heap initialization failed.\n");
         haltKernel();
