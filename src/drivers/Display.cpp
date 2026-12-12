@@ -1,4 +1,5 @@
 #include "Display.hpp"
+#include "../libc/Registry.hpp"
 #include <stdint.h>
 
 namespace {
@@ -49,6 +50,63 @@ void clearVGA(Color3 color) {
     for (uint32_t i = 0; i < VGA_COLUMNS * VGA_ROWS; ++i)
         vgaMemory[i] = cell;
 }
+
+int regPixelWidth() { return static_cast<int>(Display::getWidth()); }
+int regPixelHeight() { return static_cast<int>(Display::getHeight()); }
+int regTextColumns() { return static_cast<int>(Display::getColumns()); }
+int regTextRows() { return static_cast<int>(Display::getRows()); }
+int regCurrentMode() { return static_cast<int>(Display::getBackend()); }
+int regBitsPerPixel() { return static_cast<int>(Display::getBitsPerPixel()); }
+int regPitch() { return static_cast<int>(Display::getPitch()); }
+int regInitialized() { return Display::isInitialized() ? 1 : 0; }
+int regFramebufferActive() {
+    return Display::getBackend() == Display::Backend::Framebuffer ? 1 : 0;
+}
+
+void registerDisplayKeys() {
+    using namespace ShawnOS;
+
+    Key key{};
+    key.type = KeyType::ROKey;
+    key.valueType = RegistryValueType::IntegerGetter;
+
+    key.key = "pixelwidth";
+    key.dataintGetter = regPixelWidth;
+    dreg.attach(key);
+
+    key.key = "pixelheight";
+    key.dataintGetter = regPixelHeight;
+    dreg.attach(key);
+
+    key.key = "textcolumns";
+    key.dataintGetter = regTextColumns;
+    dreg.attach(key);
+
+    key.key = "textrows";
+    key.dataintGetter = regTextRows;
+    dreg.attach(key);
+
+    // Numeric Backend values: None=0, Auto=1, Framebuffer=2, VGATextMode=3.
+    key.key = "currentdispmode";
+    key.dataintGetter = regCurrentMode;
+    dreg.attach(key);
+
+    key.key = "bitsperpixel";
+    key.dataintGetter = regBitsPerPixel;
+    dreg.attach(key);
+
+    key.key = "framebufferpitch";
+    key.dataintGetter = regPitch;
+    dreg.attach(key);
+
+    key.key = "displayinitialized";
+    key.dataintGetter = regInitialized;
+    dreg.attach(key);
+
+    key.key = "framebufferactive";
+    key.dataintGetter = regFramebufferActive;
+    dreg.attach(key);
+}
 }
 
 bool Display::initialize(Backend preference) {
@@ -57,6 +115,7 @@ bool Display::initialize(Backend preference) {
     if (preference == Backend::Auto || preference == Backend::Framebuffer) {
         if (DisplayHDMI::initialize()) {
             activeBackend = Backend::Framebuffer;
+            registerDisplayKeys();
             return true;
         }
         if (preference == Backend::Framebuffer)
@@ -69,6 +128,7 @@ bool Display::initialize(Backend preference) {
         vgaMemory = reinterpret_cast<volatile uint16_t*>(VGA_MEMORY);
         activeBackend = Backend::VGATextMode;
         clearVGA({0, 0, 0});
+        registerDisplayKeys();
         return true;
     }
 
@@ -101,6 +161,16 @@ uint32_t Display::getColumns() {
 uint32_t Display::getRows() {
     return activeBackend == Backend::Framebuffer
         ? DisplayHDMI::getHeight() / 8u : VGA_ROWS;
+}
+
+uint32_t Display::getPitch() {
+    return activeBackend == Backend::Framebuffer
+        ? DisplayHDMI::getPitch() : VGA_COLUMNS * sizeof(uint16_t);
+}
+
+uint8_t Display::getBitsPerPixel() {
+    return activeBackend == Backend::Framebuffer
+        ? DisplayHDMI::getBitsPerPixel() : 16u;
 }
 
 void Display::drawCharacter(uint32_t x, uint32_t y, char character,
