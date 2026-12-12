@@ -7,6 +7,8 @@ namespace {
 constexpr uint32_t MAX_MOUNTS=8;
 struct Mount {char path[64];Filesystem*fs;bool used;};
 Mount mounts[MAX_MOUNTS]={};
+char lastMountError[128]="no mount attempted";
+void setMountError(const char* message){uint32_t i=0;while(message&&message[i]&&i<sizeof(lastMountError)-1){lastMountError[i]=message[i];++i;}lastMountError[i]=0;}
 bool eq(const char*a,const char*b){if(!a||!b)return false;while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
 bool copy(char*d,uint32_t cap,const char*s){if(!d||!s||!cap)return false;uint32_t i=0;while(s[i]&&i<cap-1){d[i]=s[i];++i;}if(s[i])return false;d[i]=0;return true;}
 bool validMount(const char*p){return p&&p[0]=='/'&&p[1]!=0;}
@@ -57,18 +59,26 @@ bool VFS::initialize(){
 }
 bool VFS::registerFilesystem(const char*p,Filesystem*f){return validMount(p)&&add(p,f)>=0;}
 bool VFS::mount(const char*device,const char*point){
- if(!device||!point||isMounted(point)||!DevFS::isBlockDevice(device))return false;
+ setMountError("unknown mount failure");
+ if(!device||!point){setMountError("null device or mount-point argument");return false;}
+ if(isMounted(point)){setMountError("mount point is already occupied");return false;}
+ if(!DevFS::isBlockDevice(device)){
+  setMountError("block device not registered; check ATA detection and MBR partition table (GPT unsupported)");
+  return false;
+ }
  for(uint32_t i=0;i<MAX_MOUNTS;++i)if(!fatMounts[i].used){
   FatMount& m=fatMounts[i];
-  if(!m.fs.mount(device,0))return false;
+  if(!m.fs.mount(device,0)){setMountError(m.fs.getMountError());return false;}
   m.iface={"fat32",&m.fs,fatRead,fatWrite,fatCreate,fatRemove,fatMkdir,fatRmdir,fatList};
   int slot=add(point,&m.iface);
-  if(slot<0)return false;
-  m.used=true;return true;
+  if(slot<0){setMountError("could not register filesystem mount point");return false;}
+  m.used=true;setMountError("mounted successfully");return true;
  }
+ setMountError("maximum number of FAT mounts reached");
  return false;
 }
 bool VFS::unmount(const char*p){if(!p||eq(p,"/"))return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p)){Filesystem* old=mounts[i].fs;mounts[i]={};for(uint32_t j=0;j<MAX_MOUNTS;++j)if(fatMounts[j].used&& &fatMounts[j].iface==old){fatMounts[j].used=false;fatMounts[j].fs=Drivers::FAT32::FileSystem{};fatMounts[j].iface={};}return true;}return false;}
+const char* VFS::getLastMountError(){return lastMountError;}
 bool VFS::isMounted(const char*p){if(!p)return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p))return true;return false;}
 int VFS::readFile(const char*p,uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->readFile?t.fs->readFile(t.fs->context,t.path,b,n):-1;}
 bool VFS::writeFile(const char*p,const uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->writeFile&&t.fs->writeFile(t.fs->context,t.path,b,n);}
