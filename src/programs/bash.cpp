@@ -158,9 +158,31 @@ void printRegistryInfo(const ShawnOS::Key& key) {
 void commandDreg(const char* args) {
     String action;
     if (!readToken(args, action)) {
-        printLine("usage: dreg <lookup|info|update> ...");
+        printLine("usage: registry <list|lookup|info|set|exec> ...");
         return;
     }
+
+    if (action.equals("list")) {
+        for (unsigned int i = 0; i < ShawnOS::dreg.size(); ++i) {
+            const ShawnOS::Key* key = ShawnOS::dreg.at(i);
+            if (key) printRegistryInfo(*key);
+        }
+        Terminal::write("Keys: ");
+        Terminal::write(static_cast<int>(ShawnOS::dreg.size()));
+        Terminal::write('\n');
+        return;
+    }
+    if (action.equals("exec")) {
+        String name;
+        if (!readToken(args, name)) { printLine("usage: registry exec <key> [args]"); return; }
+        int result = 0;
+        if (!ShawnOS::dreg.execute(name.c_str(), args, &result)) { printLine("registry: command not found or failed."); return; }
+        Terminal::write("registry: command returned ");
+        Terminal::write(result);
+        Terminal::write('\n');
+        return;
+    }
+    if (action.equals("set")) action = "update";
 
     if (action.equals("lookup")) {
         String keyword;
@@ -250,7 +272,12 @@ void commandDreg(const char* args) {
 void commandHelp() {
     printLine("Commands:");
     printLine("  help             Show this help");
-    printLine("  dreg lookup <keyword>  Search registry keys");
+    printLine("  registry list           List every registered key");
+    printLine("  registry lookup <text>  Search all registry keys");
+    printLine("  registry info <key>     Read a registry key");
+    printLine("  registry set <key> <value>  Update an RW key");
+    printLine("  registry exec <key> [args]   Run a registry command");
+    printLine("  dreg ...                Legacy alias for registry");
     printLine("  dreg info <key>        Show registry key details");
     printLine("  dreg update <key> <value>  Update an RW registry key");
     printLine("  clear            Clear the terminal");
@@ -501,7 +528,7 @@ bool runScript(const char* path, String& cwd) {
 }
 
 void processCommand(String& command, const char*& cursor, String& cwd) {
-    if (command.equals("dreg")) {
+    if (command.equals("dreg") || command.equals("registry")) {
         commandDreg(cursor);
     } else if (command.equals("help")) {
         commandHelp();
