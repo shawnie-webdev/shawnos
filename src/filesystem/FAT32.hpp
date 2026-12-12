@@ -3,6 +3,7 @@
 
 namespace Drivers {
 namespace FAT32 {
+    bool format(const char* devicePath);
     struct DirectoryEntry {
         char name[13];
         uint32_t size;
