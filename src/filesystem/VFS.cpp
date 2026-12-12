@@ -53,7 +53,7 @@ bool VFS::initialize(){
  for(uint32_t i=0;i<MAX_MOUNTS;++i)mounts[i]={};
  for(uint32_t i=0;i<MAX_MOUNTS;++i)fatMounts[i]={};
  if(!DevFS::initialize()||!EtcFS::initialize())return false;
- return add("/dev",&DevFS::filesystem)>=0&&add("/etc",&EtcFS::filesystem)>=0;
+ return add("/dev",&DevFS::filesystem)>=0;
 }
 bool VFS::registerFilesystem(const char*p,Filesystem*f){return validMount(p)&&add(p,f)>=0;}
 bool VFS::mount(const char*device,const char*point){
