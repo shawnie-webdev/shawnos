@@ -1,6 +1,7 @@
 #include "bash.hpp"
 #include "../drivers/__init__.hpp"
 #include "../libc/String.hpp"
+#include "../libc/Registry.hpp"
 #include "../filesystem/VFS.hpp"
 
 // Execute one parsed shell command. Used by the SPM script runner below.
@@ -48,16 +49,21 @@ void skipSpaces(const char*& p) {
         ++p;
 }
 
-bool readToken(const char*& p, String& token) {
+bool readToken(const char*& p, String& token, bool* wasQuoted = nullptr) {
     skipSpaces(p);
     token.clear();
+    if (wasQuoted)
+        *wasQuoted = false;
 
     if (!*p)
         return false;
 
     char quote = 0;
-    if (*p == '"' || *p == '\'')
+    if (*p == '"' || *p == '\'') {
         quote = *p++;
+        if (wasQuoted)
+            *wasQuoted = true;
+    }
 
     while (*p) {
         if (quote) {
@@ -77,9 +83,172 @@ bool readToken(const char*& p, String& token) {
     return true;
 }
 
+
+bool parseInteger(const char* text, int* output) {
+    if (!text || !*text || !output)
+        return false;
+
+    bool negative = false;
+    unsigned int i = 0;
+    if (text[i] == '-' || text[i] == '+') {
+        negative = text[i] == '-';
+        ++i;
+    }
+    if (!text[i])
+        return false;
+
+    // Accumulate against the signed 32-bit limits without overflowing.
+    unsigned int value = 0;
+    const unsigned int limit = negative ? 2147483648u : 2147483647u;
+    for (; text[i]; ++i) {
+        if (text[i] < '0' || text[i] > '9')
+            return false;
+        const unsigned int digit = static_cast<unsigned int>(text[i] - '0');
+        if (value > (limit - digit) / 10u)
+            return false;
+        value = value * 10u + digit;
+    }
+
+    if (negative) {
+        if (value == 2147483648u)
+            *output = (-2147483647 - 1);
+        else
+            *output = -static_cast<int>(value);
+    } else {
+        *output = static_cast<int>(value);
+    }
+    return true;
+}
+
+void printRegistryInfo(const ShawnOS::Key& key) {
+    Terminal::write(key.key);
+    Terminal::write(" [");
+    Terminal::write(key.type == ShawnOS::KeyType::ROKey ? "RO" : "RW");
+    Terminal::write("] ");
+
+    switch (key.valueType) {
+        case ShawnOS::RegistryValueType::Integer:
+            Terminal::write("Integer = ");
+            Terminal::write(key.dataint);
+            break;
+        case ShawnOS::RegistryValueType::String:
+            Terminal::write("String = ");
+            Terminal::write(key.datachr ? key.datachr : "");
+            break;
+        case ShawnOS::RegistryValueType::IntegerGetter: {
+            int value = 0;
+            Terminal::write("IntegerGetter = ");
+            if (ShawnOS::dreg.getInt(key.key, &value))
+                Terminal::write(value);
+            else
+                Terminal::write("<unavailable>");
+            break;
+        }
+        case ShawnOS::RegistryValueType::Command:
+            Terminal::write("Command");
+            break;
+    }
+    Terminal::write('\n');
+}
+
+void commandDreg(const char* args) {
+    String action;
+    if (!readToken(args, action)) {
+        printLine("usage: dreg <lookup|info|update> ...");
+        return;
+    }
+
+    if (action.equals("lookup")) {
+        String keyword;
+        if (!readToken(args, keyword) || keyword.empty()) {
+            printLine("usage: dreg lookup \"keyword\"");
+            return;
+        }
+
+        unsigned int matches = 0;
+        for (unsigned int i = 0; i < ShawnOS::dreg.size(); ++i) {
+            const ShawnOS::Key* key = ShawnOS::dreg.at(i);
+            if (!key)
+                continue;
+            String name(key->key);
+            if (name.contains(keyword.c_str())) {
+                printRegistryInfo(*key);
+                ++matches;
+            }
+        }
+        if (!matches)
+            printLine("dreg: no matching keys.");
+        else {
+            Terminal::write("Matches: ");
+            Terminal::write(static_cast<int>(matches));
+            Terminal::write('\n');
+        }
+        return;
+    }
+
+    if (action.equals("info")) {
+        String name;
+        if (!readToken(args, name)) {
+            printLine("usage: dreg info \"key name\"");
+            return;
+        }
+        const ShawnOS::Key* key = ShawnOS::dreg.lookup(name.c_str());
+        if (!key) {
+            printLine("dreg: key not found.");
+            return;
+        }
+        printRegistryInfo(*key);
+        return;
+    }
+
+    if (action.equals("update")) {
+        String name;
+        String value;
+        bool quotedValue = false;
+        if (!readToken(args, name) ||
+            !readToken(args, value, &quotedValue)) {
+            printLine("usage: dreg update \"keyname\" \"new data\"/123456");
+            return;
+        }
+
+        const ShawnOS::Key* key = ShawnOS::dreg.lookup(name.c_str());
+        if (!key) {
+            printLine("dreg: key not found.");
+            return;
+        }
+        if (key->type != ShawnOS::KeyType::RWKey) {
+            printLine("dreg: key is read-only.");
+            return;
+        }
+
+        bool updated = false;
+        if (quotedValue) {
+            updated = ShawnOS::dreg.updateString(name.c_str(), value.c_str());
+        } else {
+            int integer = 0;
+            if (!parseInteger(value.c_str(), &integer)) {
+                printLine("dreg: unquoted values must be valid integers; quote strings.");
+                return;
+            }
+            updated = ShawnOS::dreg.updateInt(name.c_str(), integer);
+        }
+
+        if (updated)
+            printLine("dreg: value updated.");
+        else
+            printLine("dreg: update failed (type mismatch or string too long).");
+        return;
+    }
+
+    printLine("usage: dreg <lookup|info|update> ...");
+}
+
 void commandHelp() {
     printLine("Commands:");
     printLine("  help             Show this help");
+    printLine("  dreg lookup <keyword>  Search registry keys");
+    printLine("  dreg info <key>        Show registry key details");
+    printLine("  dreg update <key> <value>  Update an RW registry key");
     printLine("  clear            Clear the terminal");
     printLine("  mount <device>   Mount a disk at / (e.g. /dev/ide0n1)");
     printLine("  ls [path]        List a directory");
@@ -328,7 +497,9 @@ bool runScript(const char* path, String& cwd) {
 }
 
 void processCommand(String& command, const char*& cursor, String& cwd) {
-    if (command.equals("help")) {
+    if (command.equals("dreg")) {
+        commandDreg(cursor);
+    } else if (command.equals("help")) {
         commandHelp();
     } else if (command.equals("clear")) {
         Terminal::clear();
