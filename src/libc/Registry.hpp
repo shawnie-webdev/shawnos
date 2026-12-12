@@ -13,10 +13,12 @@ enum class RegistryValueType : uint8_t {
     Integer,
     String,
     IntegerGetter,
+    IntegerSetter,
     Command
 };
 
 using RegistryIntGetter = int (*)();
+using RegistryIntSetter = bool (*)(int);
 using RegistryCommand = int (*)(const char* args);
 
 struct Key {
@@ -28,6 +30,7 @@ struct Key {
         int dataint;
         const char* datachr;
         RegistryIntGetter dataintGetter;
+        RegistryIntSetter dataintSetter;
         RegistryCommand command;
     };
 };
