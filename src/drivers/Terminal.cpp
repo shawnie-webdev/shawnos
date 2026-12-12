@@ -1,61 +1,41 @@
 #include "Terminal.hpp"
-#include "DisplayHDMI.hpp"
+#include "Display.hpp"
 #include <stdint.h>
 
 namespace {
 constexpr Color3 TERMINAL_BACKGROUND = { 8, 12, 10 };
 constexpr Color3 TERMINAL_FOREGROUND = { 190, 235, 195 };
-constexpr uint32_t FONT_WIDTH = 8;
-constexpr uint32_t FONT_HEIGHT = 8;
 
 uint32_t cursorColumn = 0;
 uint32_t cursorRow = 0;
 
-uint32_t columns() {
-    return DisplayHDMI::getWidth() / FONT_WIDTH;
-}
-
-uint32_t rows() {
-    return DisplayHDMI::getHeight() / FONT_HEIGHT;
-}
-
 void scrollIfNeeded() {
-    const uint32_t lineCount = rows();
+    const uint32_t lineCount = Display::getRows();
     if (lineCount == 0)
         return;
 
     while (cursorRow >= lineCount) {
-        DisplayHDMI::scrollUp(FONT_HEIGHT, TERMINAL_BACKGROUND);
+        Display::scrollUp(1, TERMINAL_BACKGROUND);
         cursorRow = lineCount - 1;
     }
 }
 
 void drawAtCursor(char character) {
-    DisplayHDMI::drawCharacter(
-        static_cast<int>(cursorColumn * FONT_WIDTH),
-        static_cast<int>(cursorRow * FONT_HEIGHT),
-        character,
-        TERMINAL_FOREGROUND,
-        TERMINAL_BACKGROUND
-    );
+    Display::drawCharacter(cursorColumn, cursorRow, character,
+                           TERMINAL_FOREGROUND, TERMINAL_BACKGROUND);
 }
 
 void drawCursor() {
-    DisplayHDMI::fillRect(
-        static_cast<int>(cursorColumn * FONT_WIDTH),
-        static_cast<int>(cursorRow * FONT_HEIGHT + FONT_HEIGHT - 1),
-        FONT_WIDTH,
-        1,
-        TERMINAL_FOREGROUND
-    );
+    // An underscore works in both the framebuffer font and VGA text mode.
+    drawAtCursor('_');
 }
 
 void putCharacter(char character) {
-    if (!DisplayHDMI::isInitialized())
+    if (!Display::isInitialized())
         return;
 
-    const uint32_t columnCount = columns();
-    if (columnCount == 0 || rows() == 0)
+    const uint32_t columnCount = Display::getColumns();
+    if (columnCount == 0 || Display::getRows() == 0)
         return;
 
     if (character == '\n') {
@@ -83,7 +63,6 @@ void putCharacter(char character) {
         } else {
             return;
         }
-
         drawAtCursor(' ');
         drawCursor();
         return;
@@ -132,7 +111,6 @@ void Terminal::write(char character) {
 void Terminal::write(const char* text) {
     if (!text)
         return;
-
     while (*text)
         putCharacter(*text++);
 }
@@ -140,24 +118,19 @@ void Terminal::write(const char* text) {
 void Terminal::write(int number) {
     if (number < 0) {
         putCharacter('-');
-        const uint32_t magnitude =
-            0u - static_cast<uint32_t>(number);
+        const uint32_t magnitude = 0u - static_cast<uint32_t>(number);
         writeUnsigned(magnitude);
         return;
     }
-
     writeUnsigned(static_cast<uint32_t>(number));
 }
 
 void Terminal::setCursor(int x, int y) {
-    if (!DisplayHDMI::isInitialized() || x < 0 || y < 0)
+    if (!Display::isInitialized() || x < 0 || y < 0)
         return;
 
-    const uint32_t columnCount = columns();
-    const uint32_t rowCount = rows();
-
-    if (static_cast<uint32_t>(x) >= columnCount ||
-        static_cast<uint32_t>(y) >= rowCount)
+    if (static_cast<uint32_t>(x) >= Display::getColumns() ||
+        static_cast<uint32_t>(y) >= Display::getRows())
         return;
 
     drawAtCursor(' ');
@@ -167,10 +140,10 @@ void Terminal::setCursor(int x, int y) {
 }
 
 void Terminal::clear() {
-    if (!DisplayHDMI::isInitialized())
+    if (!Display::isInitialized())
         return;
 
-    DisplayHDMI::clear(TERMINAL_BACKGROUND);
+    Display::clear(TERMINAL_BACKGROUND);
     cursorColumn = 0;
     cursorRow = 0;
     drawCursor();
