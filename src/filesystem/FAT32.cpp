@@ -240,10 +240,20 @@ namespace {
     }
 }
 
+bool Drivers::FAT32::isBlankPartition(const char* devicePath) {
+    if(!devicePath)return false;
+    uint8_t sector[SECTOR_SIZE];
+    if(!DevFS::readBlock(devicePath,0,sector))return false;
+    for(uint32_t i=0;i<SECTOR_SIZE;++i)if(sector[i]!=0)return false;
+    return true;
+}
+
 bool Drivers::FAT32::format(const char* devicePath) {
     uint32_t partitionStart=0,total=0;
     if(!devicePath || !DevFS::getPartitionBounds(devicePath,&partitionStart,&total))
         return false;
+    // Destructive formatting is allowed only for a completely zeroed VBR.
+    if(!isBlankPartition(devicePath))return false;
     if(total<=32+2+65525)return false;
 
     constexpr uint32_t RESERVED=32;
