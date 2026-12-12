@@ -3,6 +3,7 @@
 
 namespace Drivers {
 namespace FAT32 {
+    bool isBlankPartition(const char* devicePath);
     bool format(const char* devicePath);
     struct DirectoryEntry {
         char name[13];
