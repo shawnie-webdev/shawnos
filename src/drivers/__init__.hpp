@@ -1,7 +1,12 @@
 #pragma once
-// Initalize the variables in driver first before starting
-#include "../libc/Registry.hpp"
 
-using namespace ShawnOS;
+// ShawnOS driver umbrella header.
+// Keep hardware-specific declarations available to kernel and programs.
 
-Registry dreg;
+#include "ACPI.hpp"
+#include "DiskATA.hpp"
+#include "Display.hpp"
+#include "IDT.hpp"
+#include "IRQ.hpp"
+#include "Keyboard.hpp"
+#include "Terminal.hpp"
