@@ -20,14 +20,16 @@ bool copyText(char* destination, unsigned int capacity, const char* source) {
     if (!destination || !source || capacity == 0)
         return false;
 
-    unsigned int i = 0;
-    while (source[i]) {
-        if (i + 1 >= capacity)
+    unsigned int length = 0;
+    while (source[length]) {
+        if (length + 1 >= capacity)
             return false;
-        destination[i] = source[i];
-        ++i;
+        ++length;
     }
-    destination[i] = '\0';
+
+    for (unsigned int i = 0; i < length; ++i)
+        destination[i] = source[i];
+    destination[length] = '\0';
     return true;
 }
 }
