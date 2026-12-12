@@ -85,17 +85,20 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: disk has no supported MBR partition table or ATA initialization failed.\\n");
         haltKernel();
     }
-    if (firstBoot) {
-        Terminal::write("First boot detected: creating MBR partition table...\n");
-        Terminal::write("Created /dev/ide0n1p1.\\n");
-        Terminal::write("Formatting root partition as FAT32...\n");
+    if (firstBoot)
+        Terminal::write("First boot detected: partition table created.\\n");
+    else
+        Terminal::write("Existing MBR detected; checking root filesystem.\\n");
+
+    if (Drivers::FAT32::isBlankPartition("/dev/ide0n1p1")) {
+        Terminal::write("Blank root partition detected; formatting FAT32...\\n");
         if (!Drivers::FAT32::format("/dev/ide0n1p1")) {
-            Terminal::write("ERROR: first-boot FAT32 formatting failed.\n");
+            Terminal::write("ERROR: FAT32 first-boot formatting failed.\\n");
             haltKernel();
         }
-        Terminal::write("First-boot disk preparation complete.\n");
+        Terminal::write("FAT32 formatting complete.\\n");
     } else {
-        Terminal::write("Existing MBR detected; preserving disk contents.\n");
+        Terminal::write("Root partition contains data; filesystem will not be reformatted.\\n");
     }
 
     Terminal::write("Mounting root partition from /dev/ide0n1p1...\n");
