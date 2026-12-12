@@ -242,9 +242,11 @@ namespace {
 
 bool Drivers::FAT32::isBlankPartition(const char* devicePath) {
     if(!devicePath)return false;
-    uint8_t sector[SECTOR_SIZE];
-    if(!DevFS::readBlock(devicePath,0,sector))return false;
-    for(uint32_t i=0;i<SECTOR_SIZE;++i)if(sector[i]!=0)return false;
+    // "sector" is a file-local macro for the mounted volume scratch buffer.
+    // Use a different identifier here to avoid macro substitution.
+    uint8_t bootSector[SECTOR_SIZE];
+    if(!DevFS::readBlock(devicePath,0,bootSector))return false;
+    for(uint32_t i=0;i<SECTOR_SIZE;++i)if(bootSector[i]!=0)return false;
     return true;
 }
 
