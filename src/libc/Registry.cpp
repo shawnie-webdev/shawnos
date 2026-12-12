@@ -34,8 +34,6 @@ bool copyText(char* destination, unsigned int capacity, const char* source) {
 
 Registry dreg;
 
-Registry::Registry() : keys_{}, stringValues_{}, count_(0) {}
-
 void Registry::initialize() {
     count_ = 0;
 }
