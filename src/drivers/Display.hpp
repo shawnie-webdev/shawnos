@@ -23,6 +23,8 @@ public:
     static uint32_t getHeight();
     static uint32_t getColumns();
     static uint32_t getRows();
+    static uint32_t getPitch();
+    static uint8_t getBitsPerPixel();
 
     // Text-cell operations. x/y are character-cell coordinates.
     static void drawCharacter(uint32_t x, uint32_t y, char character,
