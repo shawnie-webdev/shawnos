@@ -220,6 +220,12 @@ int isAvailableINT();
 
 bool initialize() {
     ready = false;
+    ShawnOS::Key readyKey{};
+    readyKey.key = "acpi/isready";
+    readyKey.type = ShawnOS::KeyType::ROKey;
+    readyKey.valueType = ShawnOS::RegistryValueType::IntegerGetter;
+    readyKey.dataintGetter = isAvailableINT;
+    ShawnOS::dreg.attach(readyKey);
     RSDP1* rsdp = findRSDP();
     if (!rsdp || !rsdp->rsdtAddress)
         return false;
@@ -257,13 +263,6 @@ bool initialize() {
         return false;
 
     ready = findS5(dsdt);
-
-    ShawnOS::Key readyKey{};
-    readyKey.key = "acpi/isready";
-    readyKey.type = ShawnOS::KeyType::ROKey;
-    readyKey.valueType = ShawnOS::RegistryValueType::IntegerGetter;
-    readyKey.dataintGetter = isAvailableINT;
-    ShawnOS::dreg.attach(readyKey);
 
     return ready;
 }
