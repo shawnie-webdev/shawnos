@@ -242,40 +242,100 @@ namespace {
 
 bool Drivers::FAT32::FileSystem::mount(const char* devicePath, uint32_t partitionLba) {
     state_ = {};
-    if (!devicePath || !*devicePath) return false;
-    uint32_t di=0; while(devicePath[di] && di<sizeof(state_.device)-1){state_.device[di]=devicePath[di];++di;}
-    if(devicePath[di]) return false;
+    auto fail = [this](const char* reason) -> bool {
+        uint32_t i=0;
+        while(reason[i] && i<sizeof(state_.mountError)-1) {
+            state_.mountError[i]=reason[i];
+            ++i;
+        }
+        state_.mountError[i]=0;
+        state_.mounted=false;
+        return false;
+    };
+
+    if (!devicePath || !*devicePath)
+        return fail("empty device path");
+
+    uint32_t di=0;
+    while(devicePath[di] && di<sizeof(state_.device)-1) {
+        state_.device[di]=devicePath[di];
+        ++di;
+    }
+    if(devicePath[di])
+        return fail("device path is too long");
+
     activeVolume = &state_;
     vol.mounted=false;
-    uint8_t boot[SECTOR_SIZE];
-    if(!readSector(partitionLba,boot))return false;
-    uint32_t start=partitionLba;
 
+    uint32_t partitionStart=0, partitionSectors=0;
+    const bool isPartition = DevFS::getPartitionBounds(devicePath,&partitionStart,&partitionSectors);
+    uint8_t boot[SECTOR_SIZE];
+    if(!readSector(partitionLba,boot))
+        return fail("ATA/device read failed at partition boot sector");
+
+    uint32_t start=partitionLba;
     bool hasBpb=(get16(boot+11)==512 && boot[13]!=0);
-    if(partitionLba==0&&!hasBpb) {
-        if(boot[510]!=0x55||boot[511]!=0xAA)return false;
+    if(partitionLba==0 && !hasBpb) {
+        if(boot[510]!=0x55 || boot[511]!=0xAA)
+            return fail("sector 0 has no MBR signature or FAT BPB");
+
         bool found=false;
         for(int i=0;i<4;++i) {
             uint8_t* p=boot+446+i*16;
-            if(p[4]==0x0B||p[4]==0x0C){start=get32(p+8);found=true;break;}
+            if(p[4]==0x0B || p[4]==0x0C) {
+                start=get32(p+8);
+                found=true;
+                break;
+            }
         }
-        if(!found||!readSector(start,boot))return false;
+        if(!found)
+            return fail("MBR has no FAT32 partition (types 0x0B/0x0C)");
+        if(!readSector(start,boot))
+            return fail("ATA read failed at MBR partition start");
     }
-    if(boot[510]!=0x55||boot[511]!=0xAA||get16(boot+11)!=512)return false;
 
-    uint8_t spc=boot[13],fats=boot[16];
+    if(boot[510]!=0x55 || boot[511]!=0xAA)
+        return fail("invalid FAT boot-sector signature (expected 0xAA55)");
+    if(get16(boot+11)!=512)
+        return fail("unsupported bytes-per-sector (expected 512)");
+
+    uint8_t spc=boot[13], fats=boot[16];
     uint16_t reserved=get16(boot+14);
-    uint32_t total=get16(boot+19);if(!total)total=get32(boot+32);
-    uint32_t fatSize=get32(boot+36),root=get32(boot+44)&FAT_MASK;
-    if(!spc||(spc&(spc-1))||!reserved||!fats||!fatSize||root<2)return false;
+    uint32_t total=get16(boot+19);
+    if(!total) total=get32(boot+32);
+    uint32_t fatSize=get32(boot+36);
+    uint32_t root=get32(boot+44)&FAT_MASK;
+
+    if(!spc)
+        return fail("BPB sectors-per-cluster is zero");
+    if(spc&(spc-1))
+        return fail("BPB sectors-per-cluster is not a power of two");
+    if(!reserved)
+        return fail("BPB reserved-sector count is zero");
+    if(!fats)
+        return fail("BPB FAT count is zero");
+    if(!fatSize)
+        return fail("BPB FAT32 size is zero");
+    if(root<2)
+        return fail("BPB root cluster is below cluster 2");
+
+    if(isPartition && total>partitionSectors)
+        return fail("BPB volume size exceeds partition boundary");
+
     uint32_t overhead=reserved+static_cast<uint32_t>(fats)*fatSize;
-    if(total<=overhead)return false;
+    if(total<=overhead)
+        return fail("BPB total sectors do not cover reserved area and FATs");
+
     uint32_t clusters=(total-overhead)/spc;
-    if(clusters<65525||clusters>=0x0FFFFFF5)return false;
-    // The FAT must contain an entry for every data cluster plus the two
-    // reserved entries. Each FAT32 entry occupies four bytes (128/sector).
-    if(fatSize < ((clusters + 2 + 127) / 128)) return false;
-    if(root >= clusters + 2) return false;
+    if(clusters<65525)
+        return fail("cluster count is below FAT32 minimum (65525)");
+    if(clusters>=0x0FFFFFF5)
+        return fail("cluster count exceeds FAT32 maximum");
+
+    if(fatSize < ((clusters+2+127)/128))
+        return fail("FAT is too small for the declared data clusters");
+    if(root>=clusters+2)
+        return fail("root cluster is outside the data-cluster range");
 
     vol.fatStart=start+reserved;
     vol.sectorsPerFat=fatSize;
