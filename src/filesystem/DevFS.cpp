@@ -38,9 +38,30 @@ bool DevFS::prepareBlankDisk(bool* created) {
  if(created)*created=false;
  uint8_t mbr[512];
  if(!Drivers::Disk::readSector(0,mbr))return false;
+
  bool blank=true;
  for(uint32_t i=0;i<512;++i)if(mbr[i]!=0){blank=false;break;}
- if(!blank)return mbr[510]==0x55&&mbr[511]==0xAA;
+
+ bool validMbr=(mbr[510]==0x55&&mbr[511]==0xAA);
+ if(!blank&&!validMbr)return false;
+
+ // Never repartition a disk that already contains any partition entry.
+ bool hasPartition=false;
+ if(validMbr) {
+  for(uint32_t i=0;i<4;++i) {
+   const uint8_t* p=mbr+446+i*16;
+   uint32_t start=static_cast<uint32_t>(p[8])|
+       (static_cast<uint32_t>(p[9])<<8)|
+       (static_cast<uint32_t>(p[10])<<16)|
+       (static_cast<uint32_t>(p[11])<<24);
+   uint32_t size=static_cast<uint32_t>(p[12])|
+       (static_cast<uint32_t>(p[13])<<8)|
+       (static_cast<uint32_t>(p[14])<<16)|
+       (static_cast<uint32_t>(p[15])<<24);
+   if(p[4]!=0||start!=0||size!=0){hasPartition=true;break;}
+  }
+ }
+ if(hasPartition)return true;
 
  uint32_t diskSectors=0;
  if(!Drivers::Disk::identify(&diskSectors))return false;
@@ -48,8 +69,11 @@ bool DevFS::prepareBlankDisk(bool* created) {
  if(diskSectors<=FIRST_LBA+65525)return false;
  uint32_t partitionSectors=diskSectors-FIRST_LBA;
 
- for(uint32_t i=0;i<512;++i)mbr[i]=0;
+ // For a truly blank image, initialize the sector; for an existing empty
+ // MBR, preserve its boot-code area and only populate the partition table.
+ if(blank)for(uint32_t i=0;i<512;++i)mbr[i]=0;
  uint8_t* p=mbr+446;
+ for(uint32_t i=0;i<16;++i)p[i]=0;
  p[0]=0x00;p[1]=0xFE;p[2]=0xFF;p[3]=0xFF;p[4]=0x0C;
  p[5]=0xFE;p[6]=0xFF;p[7]=0xFF;
  p[8]=static_cast<uint8_t>(FIRST_LBA);
