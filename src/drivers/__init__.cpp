@@ -7,5 +7,3 @@
 #include "../libc/Registry.hpp"
 
 using namespace ShawnOS;
-
-Registry dreg;
