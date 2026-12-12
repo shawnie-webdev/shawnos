@@ -118,7 +118,15 @@ bool Terminal::initialize() {
     k.key = "terminal/scale-y"; k.dataint = 1; k.dataintSetter = setScaleYKey; if (!ShawnOS::dreg.attach(k)) return false;
     return true;
 }
-bool Terminal::setFontSize(int v) { return v >= 1 && v <= 4 && setScaleX(v) && setScaleY(v); }
+bool Terminal::setFontSize(int v) {
+    if (v < 1 || v > 4 || !Display::setTextScale(static_cast<uint8_t>(v), static_cast<uint8_t>(v)))
+        return false;
+    scaleX = v;
+    scaleY = v;
+    cursorColumn = cursorRow = 0;
+    Terminal::clear();
+    return true;
+}
 bool Terminal::setScaleX(int v) {
     if (v < 1 || v > 4 || !Display::setTextScale(v, scaleY)) return false;
     scaleX = v; cursorColumn = cursorRow = 0; Terminal::clear(); return true;
