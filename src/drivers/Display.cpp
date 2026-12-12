@@ -10,6 +10,8 @@ constexpr uint32_t VGA_CELL_HEIGHT = 16;
 constexpr uintptr_t VGA_MEMORY = 0xB8000;
 
 Display::Backend activeBackend = Display::Backend::None;
+uint8_t textScaleX = 1;
+uint8_t textScaleY = 1;
 volatile uint16_t* vgaMemory =
     reinterpret_cast<volatile uint16_t*>(VGA_MEMORY);
 
@@ -155,13 +157,23 @@ uint32_t Display::getHeight() {
 
 uint32_t Display::getColumns() {
     return activeBackend == Backend::Framebuffer
-        ? DisplayHDMI::getWidth() / 8u : VGA_COLUMNS;
+        ? DisplayHDMI::getWidth() / Display::getCellWidth() : VGA_COLUMNS;
 }
 
 uint32_t Display::getRows() {
     return activeBackend == Backend::Framebuffer
-        ? DisplayHDMI::getHeight() / 8u : VGA_ROWS;
+        ? DisplayHDMI::getHeight() / Display::getCellHeight() : VGA_ROWS;
 }
+
+uint32_t Display::getCellWidth() { return activeBackend == Backend::Framebuffer ? 8u * textScaleX : VGA_CELL_WIDTH; }
+uint32_t Display::getCellHeight() { return activeBackend == Backend::Framebuffer ? 8u * textScaleY : VGA_CELL_HEIGHT; }
+bool Display::setTextScale(uint8_t sx, uint8_t sy) {
+    if (sx < 1 || sx > 4 || sy < 1 || sy > 4) return false;
+    if (activeBackend == Backend::VGATextMode && (sx != 1 || sy != 1)) return false;
+    textScaleX = sx; textScaleY = sy; return true;
+}
+uint8_t Display::getTextScaleX() { return textScaleX; }
+uint8_t Display::getTextScaleY() { return textScaleY; }
 
 uint32_t Display::getPitch() {
     return activeBackend == Backend::Framebuffer
@@ -177,8 +189,8 @@ void Display::drawCharacter(uint32_t x, uint32_t y, char character,
                             Color3 foreground, Color3 background) {
     if (activeBackend == Backend::Framebuffer) {
         DisplayHDMI::drawCharacter(
-            static_cast<int>(x * 8u), static_cast<int>(y * 8u),
-            character, foreground, background);
+            static_cast<int>(x * getCellWidth()), static_cast<int>(y * getCellHeight()),
+            character, foreground, background, textScaleX, textScaleY);
         return;
     }
 
@@ -196,7 +208,7 @@ void Display::scrollUp(uint32_t rowCount, Color3 background) {
         return;
 
     if (activeBackend == Backend::Framebuffer) {
-        DisplayHDMI::scrollUp(rowCount * 8u, background);
+        DisplayHDMI::scrollUp(rowCount * getCellHeight(), background);
         return;
     }
 
