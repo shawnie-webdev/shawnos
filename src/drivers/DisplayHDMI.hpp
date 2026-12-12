@@ -18,6 +18,7 @@ public:
     static uint32_t getWidth();
     static uint32_t getHeight();
     static uint8_t getBitsPerPixel();
+    static uint32_t getPitch();
 
     static bool isValidPos(int x, int y);
     static uint32_t getPixelAddress(uint32_t x, uint32_t y);
