@@ -23,6 +23,11 @@ public:
     static uint32_t getHeight();
     static uint32_t getColumns();
     static uint32_t getRows();
+    static uint32_t getCellWidth();
+    static uint32_t getCellHeight();
+    static bool setTextScale(uint8_t scaleX, uint8_t scaleY);
+    static uint8_t getTextScaleX();
+    static uint8_t getTextScaleY();
     static uint32_t getPitch();
     static uint8_t getBitsPerPixel();
 
