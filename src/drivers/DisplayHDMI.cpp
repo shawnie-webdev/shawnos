@@ -163,7 +163,8 @@ void DisplayHDMI::fillRect(
 }
 
 void DisplayHDMI::drawCharacter(
-    int x, int y, char character, Color3 foreground, Color3 background
+    int x, int y, char character, Color3 foreground, Color3 background,
+    uint8_t scaleX, uint8_t scaleY
 ) {
     if (!displayReady)
         return;
@@ -175,15 +176,14 @@ void DisplayHDMI::drawCharacter(
         const uint8_t bits = glyph[row];
         for (uint32_t column = 0; column < 8; ++column) {
             const bool set = (bits & (1u << column)) != 0;
-            const int px = x + static_cast<int>(column);
-            const int py = y + static_cast<int>(row);
-
-            if (px >= 0 && py >= 0 &&
-                static_cast<uint32_t>(px) < framebufferWidth &&
-                static_cast<uint32_t>(py) < framebufferHeight)
-                setPixelRGB(static_cast<uint32_t>(px),
-                            static_cast<uint32_t>(py),
-                            set ? foreground : background);
+            const uint32_t sx = scaleX ? scaleX : 1, sy = scaleY ? scaleY : 1;
+            const int px = x + static_cast<int>(column * sx);
+            const int py = y + static_cast<int>(row * sy);
+            for (uint32_t dy = 0; dy < sy; ++dy) for (uint32_t dx = 0; dx < sx; ++dx) {
+                const int ox = px + static_cast<int>(dx), oy = py + static_cast<int>(dy);
+                if (ox >= 0 && oy >= 0 && static_cast<uint32_t>(ox) < framebufferWidth && static_cast<uint32_t>(oy) < framebufferHeight)
+                    setPixelRGB(static_cast<uint32_t>(ox), static_cast<uint32_t>(oy), set ? foreground : background);
+            }
         }
     }
 }
