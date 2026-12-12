@@ -34,6 +34,39 @@ bool DevFS::initialize(){
  }
  return true;
 }
+bool DevFS::prepareBlankDisk(bool* created) {
+ if(created)*created=false;
+ uint8_t mbr[512];
+ if(!Drivers::Disk::readSector(0,mbr))return false;
+ bool blank=true;
+ for(uint32_t i=0;i<512;++i)if(mbr[i]!=0){blank=false;break;}
+ if(!blank)return mbr[510]==0x55&&mbr[511]==0xAA;
+
+ uint32_t diskSectors=0;
+ if(!Drivers::Disk::identify(&diskSectors))return false;
+ constexpr uint32_t FIRST_LBA=2048;
+ if(diskSectors<=FIRST_LBA+65525)return false;
+ uint32_t partitionSectors=diskSectors-FIRST_LBA;
+
+ for(uint32_t i=0;i<512;++i)mbr[i]=0;
+ uint8_t* p=mbr+446;
+ p[0]=0x00;p[1]=0xFE;p[2]=0xFF;p[3]=0xFF;p[4]=0x0C;
+ p[5]=0xFE;p[6]=0xFF;p[7]=0xFF;
+ p[8]=static_cast<uint8_t>(FIRST_LBA);
+ p[9]=static_cast<uint8_t>(FIRST_LBA>>8);
+ p[10]=static_cast<uint8_t>(FIRST_LBA>>16);
+ p[11]=static_cast<uint8_t>(FIRST_LBA>>24);
+ p[12]=static_cast<uint8_t>(partitionSectors);
+ p[13]=static_cast<uint8_t>(partitionSectors>>8);
+ p[14]=static_cast<uint8_t>(partitionSectors>>16);
+ p[15]=static_cast<uint8_t>(partitionSectors>>24);
+ mbr[510]=0x55;mbr[511]=0xAA;
+ if(!Drivers::Disk::writeSector(0,mbr))return false;
+ if(!registerPartition("/dev/ide0n1p1",FIRST_LBA,partitionSectors))return false;
+ if(created)*created=true;
+ return true;
+}
+
 bool DevFS::registerPartition(const char*n,uint32_t start,uint32_t sectors){if(!n||!sectors||lookup(n)>=0||count>=8)return false;Device&d=devices[count++];uint32_t i=0;while(n[i]&&i<sizeof(d.name)-1){d.name[i]=n[i];++i;}if(n[i]){d={};--count;return false;}d.name[i]=0;d.start=start;d.sectors=sectors;d.read=ataRead;d.write=ataWrite;d.used=true;d.partition=true;return true;}
 bool DevFS::getPartitionBounds(const char*p,uint32_t*start,uint32_t*sectors){int i=lookup(p);if(i<0||!devices[i].partition||!start||!sectors)return false;*start=devices[i].start;*sectors=devices[i].sectors;return true;}
 bool DevFS::isBlockDevice(const char*p){return lookup(p)>=0;}
