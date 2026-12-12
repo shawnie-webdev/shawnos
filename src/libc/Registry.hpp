@@ -55,6 +55,8 @@ public:
     bool getString(const char* name, const char** output) const;
     bool updateInt(const char* name, int value);
     bool updateString(const char* name, const char* value);
+    bool load(const char* path = "/etc/registry.cfg");
+    bool save(const char* path = "/etc/registry.cfg") const;
 
     bool execute(const char* name, const char* args, int* output) const;
 
