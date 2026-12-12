@@ -146,6 +146,7 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
 // Explicit panic entry point. This halts the current CPU; no APIC/SMP
 // broadcast is claimed because the current boot path has no SMP setup.
 extern "C" [[noreturn]] void shawnos_kernel_panic(const char* reason) {
+    panicInProgress = true;
     asm volatile("cli" : : : "memory");
     Terminal::write("\n============================================================\n");
     Terminal::write("                    KERNEL PANIC\n");
