@@ -182,7 +182,7 @@ void commandDreg(const char* args) {
         Terminal::write('\n');
         return;
     }
-    if (action.equals("set")) action = "update";
+    if (action.equals("set") || action.equals("update")) {
 
     if (action.equals("lookup")) {
         String keyword;
@@ -227,7 +227,7 @@ void commandDreg(const char* args) {
         return;
     }
 
-    if (action.equals("update")) {
+    if (action.equals("set") || action.equals("update")) {
         String name;
         String value;
         bool quotedValue = false;
