@@ -25,6 +25,8 @@ bool fatList(void* ctx,const char*p,FsDirectoryEntry*out,uint32_t cap,uint32_t*n
  if(!static_cast<Drivers::FAT32::FileSystem*>(ctx)->listDirectory(p,temp,limit,&count))return false;
  for(uint32_t i=0;i<count;++i){uint32_t j=0;while(temp[i].name[j]&&j<sizeof(out[i].name)-1){out[i].name[j]=temp[i].name[j];++j;}out[i].name[j]=0;out[i].size=temp[i].size;out[i].isDirectory=temp[i].isDirectory;out[i].isDevice=false;}*n=count;return true;
 }
+struct FatMount { Drivers::FAT32::FileSystem fs; Filesystem iface; bool used; };
+FatMount fatMounts[MAX_MOUNTS] = {};
 struct Target{Filesystem*fs;const char*path;};
 bool resolve(const char*p,Target*t){
  if(!p||!*p||!t)return false;int best=-1;uint32_t bestLen=0;
@@ -66,7 +68,7 @@ bool VFS::mount(const char*device,const char*point){
  }
  return false;
 }
-bool VFS::unmount(const char*p){if(!p||eq(p,"/"))return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p)){Filesystem* old=mounts[i].fs;mounts[i]={};for(uint32_t j=0;j<MAX_MOUNTS;++j)if(fatMounts[j].used&&&fatMounts[j].iface==old){fatMounts[j].used=false;fatMounts[j].fs=Drivers::FAT32::FileSystem{};fatMounts[j].iface={};}return true;}return false;}
+bool VFS::unmount(const char*p){if(!p||eq(p,"/"))return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p)){Filesystem* old=mounts[i].fs;mounts[i]={};for(uint32_t j=0;j<MAX_MOUNTS;++j)if(fatMounts[j].used&& &fatMounts[j].iface==old){fatMounts[j].used=false;fatMounts[j].fs=Drivers::FAT32::FileSystem{};fatMounts[j].iface={};}return true;}return false;}
 bool VFS::isMounted(const char*p){if(!p)return false;for(uint32_t i=0;i<MAX_MOUNTS;++i)if(mounts[i].used&&eq(mounts[i].path,p))return true;return false;}
 int VFS::readFile(const char*p,uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->readFile?t.fs->readFile(t.fs->context,t.path,b,n):-1;}
 bool VFS::writeFile(const char*p,const uint8_t*b,uint32_t n){Target t;return resolve(p,&t)&&t.fs->writeFile&&t.fs->writeFile(t.fs->context,t.path,b,n);}
