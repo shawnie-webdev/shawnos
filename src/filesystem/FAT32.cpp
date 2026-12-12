@@ -22,8 +22,6 @@ namespace {
         uint32_t size;
     };
 
-    uint8_t sector[SECTOR_SIZE];
-
     bool readSector(uint32_t lba,uint8_t* out) {
         return activeVolume && DevFS::readBlock(activeVolume->device,lba,out);
     }
