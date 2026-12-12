@@ -4,6 +4,7 @@
 #include "memory/vmm.hpp"
 #include "memory/heap.hpp"
 #include "filesystem/VFS.hpp"
+#include "libc/Registry.hpp"
 #include "boot/Multiboot2.hpp"
 #include <stdint.h>
 
@@ -15,6 +16,7 @@ namespace {
 }
 
 extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
+    ShawnOS::dreg.initialize();
     Drivers::IDT::initialize();
     Drivers::IRQ::initialize();
     Drivers::Keyboard::initialize();
