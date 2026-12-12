@@ -141,3 +141,17 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
 
     haltForever();
 }
+
+
+// Explicit panic entry point. This halts the current CPU; no APIC/SMP
+// broadcast is claimed because the current boot path has no SMP setup.
+extern "C" [[noreturn]] void shawnos_kernel_panic(const char* reason) {
+    asm volatile("cli" : : : "memory");
+    Terminal::write("\n============================================================\n");
+    Terminal::write("                    KERNEL PANIC\n");
+    Terminal::write("============================================================\n");
+    Terminal::write("Reason: ");
+    Terminal::write(reason ? reason : "unspecified");
+    Terminal::write("\nThe system cannot safely continue. CPU halted.\n");
+    for (;;) asm volatile("hlt");
+}
