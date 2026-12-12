@@ -155,3 +155,7 @@ extern "C" [[noreturn]] void shawnos_kernel_panic(const char* reason) {
     Terminal::write("\nThe system cannot safely continue. CPU halted.\n");
     for (;;) asm volatile("hlt");
 }
+
+extern "C" int shawnos_kernel_panic_state() {
+    return panicInProgress ? 1 : 0;
+}
