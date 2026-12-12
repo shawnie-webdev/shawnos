@@ -25,9 +25,12 @@ namespace FAT32 {
         State state_{};
     public:
         FileSystem() = default;
-        bool mount(const char* devicePath, uint32_t partitionLba = 0);
-        // Compatibility overload for code that previously mounted by LBA.
-        bool mount(uint32_t partitionLba = 0) { return mount("/dev/ide0n1", partitionLba); }
+        bool mount(const char* devicePath, uint32_t partitionLba);
+        bool mount(const char* devicePath) { return mount(devicePath, 0); }
+        // Compatibility overload for instance-based callers that previously
+        // selected an LBA on the default primary-master disk.
+        bool mount(uint32_t partitionLba) { return mount("/dev/ide0n1", partitionLba); }
+        bool mount() { return mount("/dev/ide0n1", 0); }
         bool isMounted() const;
         bool createFile(const char* path);
         bool writeFile(const char* path, const uint8_t* data, uint32_t size);
