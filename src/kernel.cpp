@@ -77,8 +77,8 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
     }
 
-    Terminal::write("Mounting root partition from /dev/ide0n1...\n");
-    if (!VFS::mount("/dev/ide0n1", "/")) {
+    Terminal::write("Mounting root partition from /dev/ide0n1p1...\n");
+    if (!VFS::mount("/dev/ide0n1p1", "/")) {
         Terminal::write("ERROR: root FAT32 partition mount failed.\n");
         haltKernel();
     }
