@@ -135,6 +135,10 @@ void printRegistryInfo(const ShawnOS::Key& key) {
             Terminal::write("String = ");
             Terminal::write(key.datachr ? key.datachr : "");
             break;
+        case ShawnOS::RegistryValueType::IntegerSetter:
+            Terminal::write("IntegerSetter = ");
+            Terminal::write(key.dataint);
+            break;
         case ShawnOS::RegistryValueType::IntegerGetter: {
             int value = 0;
             Terminal::write("IntegerGetter = ");
