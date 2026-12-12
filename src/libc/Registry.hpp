@@ -35,22 +35,23 @@ struct Key {
 class Registry {
 public:
     static constexpr unsigned int MAX_KEYS = 64;
+    static constexpr unsigned int MAX_STRING_LENGTH = 256;
 
     Registry();
 
     void initialize();
     bool attach(const Key& key);
 
-    // Exact, case-sensitive key lookup.
     const Key* lookup(const char* name) const;
     const Key* getKey(const char* name) const;
+    const Key* at(unsigned int index) const;
     bool contains(const char* name) const;
 
-    // Reads either a stored integer or calls its getter each time.
     bool getInt(const char* name, int* output) const;
     bool getString(const char* name, const char** output) const;
+    bool updateInt(const char* name, int value);
+    bool updateString(const char* name, const char* value);
 
-    // Executes a registered command and stores its return value.
     bool execute(const char* name, const char* args, int* output) const;
 
     unsigned int size() const;
@@ -58,7 +59,11 @@ public:
 
 private:
     Key keys_[MAX_KEYS];
+    char stringValues_[MAX_KEYS][MAX_STRING_LENGTH];
     unsigned int count_;
 };
+
+// One shared registry used by drivers and shell commands.
+extern Registry dreg;
 
 }
