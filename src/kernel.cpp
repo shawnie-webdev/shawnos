@@ -7,6 +7,7 @@
 #include "filesystem/DevFS.hpp"
 #include "filesystem/FAT32.hpp"
 #include "libc/Registry.hpp"
+#include "GlobalRegistry.hpp"
 #include "boot/Multiboot2.hpp"
 #include <stdint.h>
 
@@ -20,6 +21,7 @@ namespace {
 extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     // Registry storage is zero-initialized; reset it before drivers register keys.
     ShawnOS::dreg.initialize();
+    ShawnOS::GlobalRegistry::initialize();
 
     Drivers::IDT::initialize();
     Drivers::IRQ::initialize();
