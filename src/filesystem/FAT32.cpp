@@ -240,6 +240,67 @@ namespace {
     }
 }
 
+bool Drivers::FAT32::format(const char* devicePath) {
+    uint32_t partitionStart=0,total=0;
+    if(!devicePath || !DevFS::getPartitionBounds(devicePath,&partitionStart,&total))
+        return false;
+    if(total<=32+2+65525)return false;
+
+    constexpr uint32_t RESERVED=32;
+    constexpr uint32_t FAT_COUNT=2;
+    constexpr uint32_t SPC=1;
+    uint32_t fatSize=1,clusters=0;
+    bool stable=false;
+    for(uint32_t pass=0;pass<16;++pass) {
+        uint32_t overhead=RESERVED+FAT_COUNT*fatSize;
+        if(total<=overhead)return false;
+        clusters=(total-overhead)/SPC;
+        uint32_t required=((clusters+2)*4+SECTOR_SIZE-1)/SECTOR_SIZE;
+        if(required==fatSize){stable=true;break;}
+        fatSize=required;
+    }
+    if(!stable)return false;
+    uint32_t overhead=RESERVED+FAT_COUNT*fatSize;
+    clusters=(total-overhead)/SPC;
+    if(clusters<65525)return false;
+
+    uint8_t buf[SECTOR_SIZE]={};
+    buf[0]=0xEB;buf[1]=0x58;buf[2]=0x90;
+    const char oem[8]={'S','H','A','W','N','O','S',' '};
+    for(uint32_t i=0;i<8;++i)buf[3+i]=oem[i];
+    put16(buf+11,512);buf[13]=SPC;put16(buf+14,RESERVED);
+    buf[16]=FAT_COUNT;put16(buf+17,0);put16(buf+19,0);buf[21]=0xF8;
+    put16(buf+22,0);put16(buf+24,63);put16(buf+26,255);
+    put32(buf+28,partitionStart);put32(buf+32,total);put32(buf+36,fatSize);
+    put16(buf+40,0);put16(buf+42,0);put32(buf+44,2);
+    put16(buf+48,1);put16(buf+50,6);
+    buf[64]=0x80;buf[66]=0x29;put32(buf+67,0x53484F53);
+    const char label[11]={'S','H','A','W','N','O','S',' ',' ',' ',' '};
+    for(uint32_t i=0;i<11;++i)buf[71+i]=label[i];
+    const char type[8]={'F','A','T','3','2',' ',' ',' '};
+    for(uint32_t i=0;i<8;++i)buf[82+i]=type[i];
+    buf[510]=0x55;buf[511]=0xAA;
+    if(!DevFS::writeBlock(devicePath,0,buf))return false;
+
+    for(uint32_t i=0;i<SECTOR_SIZE;++i)buf[i]=0;
+    put32(buf,0x41615252);put32(buf+484,0x61417272);
+    put32(buf+488,clusters-1);put32(buf+492,3);put32(buf+508,0xAA550000);
+    if(!DevFS::writeBlock(devicePath,1,buf))return false;
+
+    if(!DevFS::readBlock(devicePath,0,buf)||!DevFS::writeBlock(devicePath,6,buf))return false;
+    if(!DevFS::readBlock(devicePath,1,buf)||!DevFS::writeBlock(devicePath,7,buf))return false;
+
+    for(uint32_t fat=0;fat<FAT_COUNT;++fat) {
+        for(uint32_t s=0;s<fatSize;++s) {
+            for(uint32_t i=0;i<SECTOR_SIZE;++i)buf[i]=0;
+            if(s==0){put32(buf,0x0FFFFFF8);put32(buf+4,0xFFFFFFFF);put32(buf+8,0x0FFFFFFF);}
+            if(!DevFS::writeBlock(devicePath,RESERVED+fat*fatSize+s,buf))return false;
+        }
+    }
+    for(uint32_t i=0;i<SECTOR_SIZE;++i)buf[i]=0;
+    return DevFS::writeBlock(devicePath,RESERVED+FAT_COUNT*fatSize,buf);
+}
+
 bool Drivers::FAT32::FileSystem::mount(const char* devicePath, uint32_t partitionLba) {
     state_ = {};
     auto fail = [this](const char* reason) -> bool {
