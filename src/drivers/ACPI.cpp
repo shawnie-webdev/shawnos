@@ -1,5 +1,6 @@
 #include "ACPI.hpp"
 #include "__init__.hpp"
+#include "../libc/Registry.hpp"
 
 namespace Drivers {
 namespace ACPI {
@@ -257,11 +258,12 @@ bool initialize() {
 
     ready = findS5(dsdt);
 
-    dreg.attach(Key(
-        "acpi/isready",
-        KeyType::ROKey,
-        RegistryValueType::IntegerGetter,
-        isAvailableINT));
+    ShawnOS::Key readyKey{};
+    readyKey.key = "acpi/isready";
+    readyKey.type = ShawnOS::KeyType::ROKey;
+    readyKey.valueType = ShawnOS::RegistryValueType::IntegerGetter;
+    readyKey.dataintGetter = isAvailableINT;
+    ShawnOS::dreg.attach(readyKey);
 
     return ready;
 }
