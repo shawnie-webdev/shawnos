@@ -201,7 +201,7 @@ void commandDreg(const char* args) {
             }
         }
         if (!matches)
-            printLine("dreg: no matching keys.");
+            printLine("registry: no matching keys.");
         else {
             Terminal::write("Matches: ");
             Terminal::write(static_cast<int>(matches));
@@ -218,7 +218,7 @@ void commandDreg(const char* args) {
         }
         const ShawnOS::Key* key = ShawnOS::dreg.lookup(name.c_str());
         if (!key) {
-            printLine("dreg: key not found.");
+            printLine("registry: key not found.");
             return;
         }
         printRegistryInfo(*key);
@@ -241,7 +241,7 @@ void commandDreg(const char* args) {
             return;
         }
         if (key->type != ShawnOS::KeyType::RWKey) {
-            printLine("dreg: key is read-only.");
+            printLine("registry: key is read-only.");
             return;
         }
 
@@ -258,13 +258,13 @@ void commandDreg(const char* args) {
         }
 
         if (updated)
-            printLine("dreg: value updated.");
+            printLine("registry: value updated.");
         else
-            printLine("dreg: update failed (type mismatch or string too long).");
+            printLine("registry: update failed (type mismatch or string too long).");
         return;
     }
 
-    printLine("usage: dreg <lookup|info|update> ...");
+    printLine("usage: registry <list|lookup|info|set|exec> ...");
 }
 
 void commandHelp() {
