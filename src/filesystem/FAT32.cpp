@@ -1,16 +1,16 @@
 #include "FAT32.hpp"
 #include "DevFS.hpp"
+#include <stddef.h>
 
 namespace {
     constexpr uint32_t SECTOR_SIZE=512;
     constexpr uint32_t FAT_EOC=0x0FFFFFF8;
     constexpr uint32_t FAT_MASK=0x0FFFFFFF;
 
-    struct Volume {
-        bool mounted;
-        uint32_t fatStart, dataStart, sectorsPerFat, rootCluster, clusterCount;
-        uint8_t sectorsPerCluster, fatCount;
-    } vol={};
+    using Volume = Drivers::FAT32::FileSystem::State;
+    Volume* activeVolume = nullptr;
+#define vol (*activeVolume)
+#define sector (activeVolume->sector)
 
     struct __attribute__((packed)) Entry {
         uint8_t name[11];
@@ -25,10 +25,10 @@ namespace {
     uint8_t sector[SECTOR_SIZE];
 
     bool readSector(uint32_t lba,uint8_t* out) {
-        return DevFS::readBlock("/dev/ide0n1",lba,out);
+        return activeVolume && DevFS::readBlock(activeVolume->device,lba,out);
     }
     bool writeSector(uint32_t lba,const uint8_t* in) {
-        return DevFS::writeBlock("/dev/ide0n1",lba,in);
+        return activeVolume && DevFS::writeBlock(activeVolume->device,lba,in);
     }
     uint16_t get16(const uint8_t* p) {
         return static_cast<uint16_t>(p[0]|(static_cast<uint16_t>(p[1])<<8));
@@ -242,7 +242,12 @@ namespace {
     }
 }
 
-bool Drivers::FAT32::FileSystem::mount(uint32_t partitionLba) {
+bool Drivers::FAT32::FileSystem::mount(const char* devicePath, uint32_t partitionLba) {
+    state_ = {};
+    if (!devicePath || !*devicePath) return false;
+    uint32_t di=0; while(devicePath[di] && di<sizeof(state_.device)-1){state_.device[di]=devicePath[di];++di;}
+    if(devicePath[di]) return false;
+    activeVolume = &state_;
     vol.mounted=false;
     uint8_t boot[SECTOR_SIZE];
     if(!readSector(partitionLba,boot))return false;
@@ -285,15 +290,17 @@ bool Drivers::FAT32::FileSystem::mount(uint32_t partitionLba) {
     return true;
 }
 
-bool Drivers::FAT32::FileSystem::isMounted(){return vol.mounted;}
+bool Drivers::FAT32::FileSystem::isMounted() const { return state_.mounted; }
 
 bool Drivers::FAT32::FileSystem::createFile(const char* path) {
+    activeVolume = &state_;
     if(!vol.mounted)return false;
     Entry e;uint32_t lba;uint16_t off;
     return addEntry(path,false,e,lba,off);
 }
 
 bool Drivers::FAT32::FileSystem::writeFile(const char* path,const uint8_t* data,uint32_t size) {
+    activeVolume = &state_;
     if(!vol.mounted||(!data&&size))return false;
     Entry e;uint32_t lba;uint16_t off;
     if(!lookup(path,e,lba,off)) {
@@ -309,6 +316,7 @@ bool Drivers::FAT32::FileSystem::writeFile(const char* path,const uint8_t* data,
 }
 
 int Drivers::FAT32::FileSystem::readFile(const char* path,uint8_t* buffer,uint32_t capacity) {
+    activeVolume = &state_;
     if(!vol.mounted)return -1;
     Entry e;uint32_t lba;uint16_t off;
     if(!lookup(path,e,lba,off)||(e.attributes&0x10))return -1;
@@ -323,6 +331,7 @@ int Drivers::FAT32::FileSystem::readFile(const char* path,uint8_t* buffer,uint32
 }
 
 bool Drivers::FAT32::FileSystem::removeFile(const char* path) {
+    activeVolume = &state_;
     if(!vol.mounted)return false;
     Entry e;uint32_t lba;uint16_t off;
     if(!lookup(path,e,lba,off)||(e.attributes&0x10))return false;
@@ -331,12 +340,14 @@ bool Drivers::FAT32::FileSystem::removeFile(const char* path) {
 }
 
 bool Drivers::FAT32::FileSystem::makeDirectory(const char* path) {
+    activeVolume = &state_;
     if(!vol.mounted)return false;
     Entry e;uint32_t lba;uint16_t off;
     return addEntry(path,true,e,lba,off);
 }
 
 bool Drivers::FAT32::FileSystem::removeDirectory(const char* path) {
+    activeVolume = &state_;
     if(!vol.mounted)return false;
     Entry e;uint32_t lba;uint16_t off;
     if(!lookup(path,e,lba,off)||!(e.attributes&0x10))return false;
@@ -362,6 +373,7 @@ bool Drivers::FAT32::FileSystem::removeDirectory(const char* path) {
 bool Drivers::FAT32::FileSystem::listDirectory(
     const char* path,DirectoryEntry* entries,uint32_t capacity,uint32_t* count
 ) {
+    activeVolume = &state_;
     if(!vol.mounted||!entries||!count)return false;
     *count=0;
     uint32_t dir=vol.rootCluster;
