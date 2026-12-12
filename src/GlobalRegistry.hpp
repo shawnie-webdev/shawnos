@@ -1,2 +1,2 @@
-// TODO: MAKE GLOBAL REGISTRY!
-// dreg IS ATTACHED HERE AT /drivers!!!
+#pragma once
+namespace ShawnOS::GlobalRegistry { void initialize(); }
