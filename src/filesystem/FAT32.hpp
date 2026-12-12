@@ -16,6 +16,7 @@ namespace FAT32 {
         // this instance. One instance can therefore represent one mounted volume.
         struct State {
             bool mounted;
+            char mountError[96];
             char device[32];
             uint32_t fatStart, dataStart, sectorsPerFat, rootCluster, clusterCount;
             uint8_t sectorsPerCluster, fatCount;
@@ -31,6 +32,7 @@ namespace FAT32 {
         bool mount(uint32_t partitionLba) { return mount("/dev/ide0n1", partitionLba); }
         bool mount() { return mount("/dev/ide0n1", 0); }
         bool isMounted() const;
+        const char* getMountError() const { return state_.mountError; }
         bool createFile(const char* path);
         bool writeFile(const char* path, const uint8_t* data, uint32_t size);
         int readFile(const char* path, uint8_t* buffer, uint32_t capacity);
