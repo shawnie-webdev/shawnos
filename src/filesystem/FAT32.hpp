@@ -22,9 +22,8 @@ namespace FAT32 {
             uint8_t sector[512];
         };
     private:
-        State state_{};
+        State state_;
     public:
-        FileSystem() = default;
         bool mount(const char* devicePath, uint32_t partitionLba);
         bool mount(const char* devicePath) { return mount(devicePath, 0); }
         // Compatibility overload for instance-based callers that previously
