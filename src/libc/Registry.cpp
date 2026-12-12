@@ -61,6 +61,9 @@ bool Registry::attach(const Key& key) {
             if (!key.dataintGetter)
                 return false;
             break;
+        case RegistryValueType::IntegerSetter:
+            if (!key.dataintSetter) return false;
+            break;
         case RegistryValueType::Command:
             if (!key.command)
                 return false;
@@ -112,6 +115,9 @@ bool Registry::getInt(const char* name, int* output) const {
                 return false;
             *output = key->dataintGetter();
             return true;
+        case RegistryValueType::IntegerSetter:
+            *output = key->dataint;
+            return true;
         default:
             return false;
     }
@@ -129,9 +135,14 @@ bool Registry::getString(const char* name, const char** output) const {
 
 bool Registry::updateInt(const char* name, int value) {
     Key* key = const_cast<Key*>(lookup(name));
-    if (!key || key->type != KeyType::RWKey ||
-        key->valueType != RegistryValueType::Integer)
+    if (!key || key->type != KeyType::RWKey)
         return false;
+    if (key->valueType == RegistryValueType::IntegerSetter) {
+        if (!key->dataintSetter || !key->dataintSetter(value)) return false;
+        key->dataint = value;
+        return true;
+    }
+    if (key->valueType != RegistryValueType::Integer) return false;
     key->dataint = value;
     return true;
 }
