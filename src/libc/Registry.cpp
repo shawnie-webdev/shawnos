@@ -13,12 +13,28 @@ bool textEquals(const char* left, const char* right) {
             return false;
         ++i;
     }
-
     return left[i] == right[i];
 }
+
+bool copyText(char* destination, unsigned int capacity, const char* source) {
+    if (!destination || !source || capacity == 0)
+        return false;
+
+    unsigned int i = 0;
+    while (source[i]) {
+        if (i + 1 >= capacity)
+            return false;
+        destination[i] = source[i];
+        ++i;
+    }
+    destination[i] = '\0';
+    return true;
+}
 }
 
-Registry::Registry() : keys_{}, count_(0) {}
+Registry dreg;
+
+Registry::Registry() : keys_{}, stringValues_{}, count_(0) {}
 
 void Registry::initialize() {
     count_ = 0;
@@ -27,17 +43,19 @@ void Registry::initialize() {
 bool Registry::attach(const Key& key) {
     if (!key.key || key.key[0] == '\0' || count_ >= MAX_KEYS)
         return false;
-
-    // A name may only be registered once. This prevents ambiguous lookups.
     if (contains(key.key))
         return false;
+
+    const unsigned int index = count_;
+    Key stored = key;
 
     switch (key.valueType) {
         case RegistryValueType::Integer:
             break;
         case RegistryValueType::String:
-            if (!key.datachr)
+            if (!copyText(stringValues_[index], MAX_STRING_LENGTH, key.datachr))
                 return false;
+            stored.datachr = stringValues_[index];
             break;
         case RegistryValueType::IntegerGetter:
             if (!key.dataintGetter)
@@ -51,7 +69,7 @@ bool Registry::attach(const Key& key) {
             return false;
     }
 
-    keys_[count_++] = key;
+    keys_[count_++] = stored;
     return true;
 }
 
@@ -63,12 +81,15 @@ const Key* Registry::lookup(const char* name) const {
         if (textEquals(keys_[i].key, name))
             return &keys_[i];
     }
-
     return nullptr;
 }
 
 const Key* Registry::getKey(const char* name) const {
     return lookup(name);
+}
+
+const Key* Registry::at(unsigned int index) const {
+    return index < count_ ? &keys_[index] : nullptr;
 }
 
 bool Registry::contains(const char* name) const {
@@ -78,7 +99,6 @@ bool Registry::contains(const char* name) const {
 bool Registry::getInt(const char* name, int* output) const {
     if (!output)
         return false;
-
     const Key* key = lookup(name);
     if (!key)
         return false;
@@ -87,11 +107,11 @@ bool Registry::getInt(const char* name, int* output) const {
         case RegistryValueType::Integer:
             *output = key->dataint;
             return true;
-
         case RegistryValueType::IntegerGetter:
+            if (!key->dataintGetter)
+                return false;
             *output = key->dataintGetter();
             return true;
-
         default:
             return false;
     }
@@ -100,12 +120,34 @@ bool Registry::getInt(const char* name, int* output) const {
 bool Registry::getString(const char* name, const char** output) const {
     if (!output)
         return false;
-
     const Key* key = lookup(name);
     if (!key || key->valueType != RegistryValueType::String)
         return false;
-
     *output = key->datachr;
+    return true;
+}
+
+bool Registry::updateInt(const char* name, int value) {
+    Key* key = const_cast<Key*>(lookup(name));
+    if (!key || key->type != KeyType::RWKey ||
+        key->valueType != RegistryValueType::Integer)
+        return false;
+    key->dataint = value;
+    return true;
+}
+
+bool Registry::updateString(const char* name, const char* value) {
+    Key* key = const_cast<Key*>(lookup(name));
+    if (!key || key->type != KeyType::RWKey ||
+        key->valueType != RegistryValueType::String || !value)
+        return false;
+
+    const unsigned int index = static_cast<unsigned int>(key - keys_);
+    if (index >= count_ ||
+        !copyText(stringValues_[index], MAX_STRING_LENGTH, value))
+        return false;
+
+    key->datachr = stringValues_[index];
     return true;
 }
 
@@ -119,11 +161,9 @@ bool Registry::execute(
         !key->command)
         return false;
 
+    const int result = key->command(args ? args : "");
     if (output)
-        *output = key->command(args ? args : "");
-    else
-        key->command(args ? args : "");
-
+        *output = result;
     return true;
 }
 
