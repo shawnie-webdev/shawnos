@@ -39,6 +39,8 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
 
     if (!Display::initialize(Display::Backend::Auto))
         haltKernel();
+    if (!Terminal::initialize())
+        haltKernel();
 
     Terminal::clear();
     Terminal::write("ShawnOS display initialized.\n");
