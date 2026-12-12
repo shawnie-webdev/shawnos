@@ -5,7 +5,8 @@ extern "C" int shawnos_kernel_panic_state();
 namespace {
 int panicState() { return shawnos_kernel_panic_state(); }
 int sysrqTrigger(const char* args) {
-    int enabled = 0;\n    if (!ShawnOS::dreg.getInt("sysrq/enabled", &enabled) || !enabled) return -3;\n    if (!args || !*args) return -1;
+    int enabled = 0;
+    if (!ShawnOS::dreg.getInt("sysrq/enabled", &enabled) || !enabled) return -3;\n    if (!args || !*args) return -1;
     if (args[0] == 'c' || args[0] == 'C')
         shawnos_kernel_panic("SysRq-triggered panic");
     if (args[0] == 'p' || args[0] == 'P')
