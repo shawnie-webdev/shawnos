@@ -1,4 +1,5 @@
 #include "ACPI.hpp"
+#include "__init__.hpp"
 
 namespace Drivers {
 namespace ACPI {
@@ -214,6 +215,8 @@ namespace {
     }
 }
 
+int isAvailableINT();
+
 bool initialize() {
     ready = false;
     RSDP1* rsdp = findRSDP();
@@ -253,11 +256,23 @@ bool initialize() {
         return false;
 
     ready = findS5(dsdt);
+
+    dreg.attach(Key(
+        "acpi/isready",
+        KeyType::ROKey,
+        RegistryValueType::IntegerGetter,
+        isAvailableINT));
+
     return ready;
 }
 
 bool isAvailable() {
     return ready;
+}
+
+int isAvailableINT() {
+    int r = ready;
+    return r;
 }
 
 bool shutdown() {
