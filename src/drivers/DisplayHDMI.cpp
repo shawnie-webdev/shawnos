@@ -93,6 +93,10 @@ uint32_t DisplayHDMI::getHeight() {
     return framebufferHeight;
 }
 
+uint32_t DisplayHDMI::getPitch() {
+    return framebufferPitch;
+}
+
 uint8_t DisplayHDMI::getBitsPerPixel() {
     return framebufferBpp;
 }
