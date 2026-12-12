@@ -1,5 +1,3 @@
-#pragma once
-
 #include "datatypes.hpp"
 #include <cstdint>
 
