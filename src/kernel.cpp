@@ -75,6 +75,9 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
     }
 
+    Terminal::write("Initializing root partition.\n");
+    VFS::mount("/dev/ide0n1", "/");
+
     Terminal::write("VFS initialized; /dev and /etc registered.\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bash_entry();
