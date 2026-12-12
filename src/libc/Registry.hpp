@@ -26,8 +26,11 @@ struct Key {
     KeyType type;
     RegistryValueType valueType;
 
+    // Keep the integer payload separate from callback pointers. IntegerSetter
+    // keys need both a current value and a persistent setter function.
+    int dataint;
+
     union {
-        int dataint;
         const char* datachr;
         RegistryIntGetter dataintGetter;
         RegistryIntSetter dataintSetter;
