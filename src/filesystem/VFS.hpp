@@ -7,6 +7,7 @@ bool registerFilesystem(const char* mountPoint, Filesystem* filesystem);
 bool mount(const char* devicePath,const char* mountPoint="/");
 bool unmount(const char* mountPoint);
 bool isMounted(const char* mountPoint);
+const char* getLastMountError();
 int readFile(const char*,uint8_t*,uint32_t);
 bool writeFile(const char*,const uint8_t*,uint32_t);
 bool createFile(const char*);
