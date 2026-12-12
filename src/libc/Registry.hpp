@@ -37,8 +37,6 @@ public:
     static constexpr unsigned int MAX_KEYS = 64;
     static constexpr unsigned int MAX_STRING_LENGTH = 256;
 
-    Registry();
-
     void initialize();
     bool attach(const Key& key);
 
