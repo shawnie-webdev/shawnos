@@ -55,7 +55,7 @@ namespace {
 
     void writePanicHeader() {
         Terminal::panicScreen();
-        Terminal::write(": (\n\n");
+        Terminal::write(":(\n\n");
         Terminal::write("ShawnOS ran into a problem and needs to stop.\n");
         Terminal::write("A fatal kernel error occurred.\n\n");
     }
