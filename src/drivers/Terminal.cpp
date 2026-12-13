@@ -26,6 +26,8 @@ bool applyTextScale() {
 bool setFontSizeKey(int v) { return Terminal::setFontSize(v); }
 bool setScaleXKey(int v) { return Terminal::setScaleX(v); }
 bool setScaleYKey(int v) { return Terminal::setScaleY(v); }
+bool setForegroundColorKey(int v) { return Terminal::setForegroundColor(v); }
+bool setBackgroundColorKey(int v) { return Terminal::setBackgroundColor(v); }
 
 void scrollIfNeeded() {
     const uint32_t lineCount = Display::getRows();
@@ -45,7 +47,6 @@ void drawAtCursor(char character) {
 }
 
 void drawCursor() {
-    // An underscore works in both the framebuffer font and VGA text mode.
     drawAtCursor('_');
 }
 
@@ -125,11 +126,38 @@ void writeUnsigned(uint32_t number) {
 }
 
 bool Terminal::initialize() {
-    if (!Display::isInitialized()) return false;
-    ShawnOS::Key k{}; k.type = ShawnOS::KeyType::RWKey; k.valueType = ShawnOS::RegistryValueType::IntegerSetter;
-    k.key = "terminal/font-size"; k.dataint = 1; k.dataintSetter = setFontSizeKey; if (!ShawnOS::dreg.attach(k)) return false;
-    k.key = "terminal/scale-x"; k.dataint = 1; k.dataintSetter = setScaleXKey; if (!ShawnOS::dreg.attach(k)) return false;
-    k.key = "terminal/scale-y"; k.dataint = 1; k.dataintSetter = setScaleYKey; if (!ShawnOS::dreg.attach(k)) return false;
+    if (!Display::isInitialized())
+        return false;
+
+    ShawnOS::Key k{};
+    k.type = ShawnOS::KeyType::RWKey;
+    k.valueType = ShawnOS::RegistryValueType::IntegerSetter;
+
+    k.key = "terminal/font-size";
+    k.dataint = 1;
+    k.dataintSetter = setFontSizeKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
+    k.key = "terminal/scale-x";
+    k.dataint = 1;
+    k.dataintSetter = setScaleXKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
+    k.key = "terminal/scale-y";
+    k.dataint = 1;
+    k.dataintSetter = setScaleYKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
+    k.key = "terminal/foreground";
+    k.dataint = static_cast<int>(TERMINAL_FOREGROUND.toRGB());
+    k.dataintSetter = setForegroundColorKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
+    k.key = "terminal/background";
+    k.dataint = static_cast<int>(TERMINAL_BACKGROUND.toRGB());
+    k.dataintSetter = setBackgroundColorKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
     return true;
 }
 
@@ -167,6 +195,32 @@ bool Terminal::setScaleY(int v) {
         return false;
     }
     return true;
+}
+
+bool Terminal::setForegroundColor(int rgb) {
+    if (rgb < 0 || static_cast<uint32_t>(rgb) > 0xFFFFFFu)
+        return false;
+    TERMINAL_FOREGROUND = Color3(static_cast<uint32_t>(rgb));
+    clear();
+    return true;
+}
+
+bool Terminal::setBackgroundColor(int rgb) {
+    if (rgb < 0 || static_cast<uint32_t>(rgb) > 0xFFFFFFu)
+        return false;
+    TERMINAL_BACKGROUND = Color3(static_cast<uint32_t>(rgb));
+    clear();
+    return true;
+}
+
+void Terminal::panicScreen() {
+    if (!Display::isInitialized())
+        return;
+
+    // Classic blue-screen palette: white text on deep blue.
+    TERMINAL_FOREGROUND = Color3(0xFFFFFFu);
+    TERMINAL_BACKGROUND = Color3(0x0000AAu);
+    clear();
 }
 
 void Terminal::write(char character) {
