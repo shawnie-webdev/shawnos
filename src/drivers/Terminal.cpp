@@ -4,8 +4,6 @@
 #include <stdint.h>
 
 namespace {
-constexpr Color3 TERMINAL_BACKGROUND = { 8, 12, 10 };
-constexpr Color3 TERMINAL_FOREGROUND = { 190, 235, 195 };
 
 uint32_t cursorColumn = 0;
 uint32_t cursorRow = 0;
@@ -35,14 +33,15 @@ void scrollIfNeeded() {
         return;
 
     while (cursorRow >= lineCount) {
-        Display::scrollUp(1, TERMINAL_BACKGROUND);
+        Display::scrollUp(1, Terminal::TERMINAL_BACKGROUND);
         cursorRow = lineCount - 1;
     }
 }
 
 void drawAtCursor(char character) {
     Display::drawCharacter(cursorColumn, cursorRow, character,
-                           TERMINAL_FOREGROUND, TERMINAL_BACKGROUND);
+                           Terminal::TERMINAL_FOREGROUND,
+                           Terminal::TERMINAL_BACKGROUND);
 }
 
 void drawCursor() {
@@ -133,6 +132,7 @@ bool Terminal::initialize() {
     k.key = "terminal/scale-y"; k.dataint = 1; k.dataintSetter = setScaleYKey; if (!ShawnOS::dreg.attach(k)) return false;
     return true;
 }
+
 bool Terminal::setFontSize(int v) {
     if (v < 1 || v > 4)
         return false;
@@ -208,7 +208,7 @@ void Terminal::clear() {
     if (!Display::isInitialized())
         return;
 
-    Display::clear(TERMINAL_BACKGROUND);
+    Display::clear(Terminal::TERMINAL_BACKGROUND);
     cursorColumn = 0;
     cursorRow = 0;
     drawCursor();

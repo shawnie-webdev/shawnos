@@ -76,6 +76,31 @@ namespace {
     }
 }
 
+#include <cstdint>
+
+// 16x16 bitmap
+// 1 = white, 0 = blue
+// Rows are ordered top-to-bottom; columns left-to-right.
+
+constexpr uint8_t bitmap[16][16] = {
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0},
+    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+};
+
 extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     asm volatile("cli" : : : "memory");
 
@@ -83,6 +108,11 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     if (panicInProgress)
         haltForever();
     panicInProgress = true;
+
+    Terminal::TERMINAL_BACKGROUND = Color3{ 0, 0, 255 };
+    Terminal::TERMINAL_FOREGROUND = Color3{ 0, 0, 0 };
+    Terminal::clear(); // Call clear() if you want the blue background to fill the screen immediately
+
 
     Terminal::write("\n");
     Terminal::write("============================================================\n");

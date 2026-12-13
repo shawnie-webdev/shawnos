@@ -3,6 +3,11 @@
 #include "Font8x8.hpp"
 #include <stdint.h>
 
+#include "../libc/Registry.hpp"
+#include "__init__.hpp"
+
+using namespace ShawnOS;
+
 namespace {
 volatile uint8_t* framebufferAddress = nullptr;
 uint8_t framebufferBpp = 0;
@@ -76,6 +81,35 @@ bool DisplayHDMI::initialize() {
     redSize = rgb.redMaskSize;
     greenSize = rgb.greenMaskSize;
     blueSize = rgb.blueMaskSize;
+
+    // add registry keys
+    Key key{};
+    key.type = KeyType::ROKey;
+    key.valueType = RegistryValueType::Integer;
+
+    key.key = "display/hdmi/redpos";
+    key.dataint = redPosition;
+    dreg.attach(key);
+
+    key.key = "display/hdmi/bluepos";
+    key.dataint = bluePosition;
+    dreg.attach(key);
+
+    key.key = "display/hdmi/greenpos";
+    key.dataint = greenPosition;
+    dreg.attach(key);
+
+    key.key = "display/hdmi/redwidth";
+    key.dataint = redSize;
+    dreg.attach(key);
+
+    key.key = "display/hdmi/bluewidth";
+    key.dataint = blueSize;
+    dreg.attach(key);
+
+    key.key = "display/hdmi/greenwidth";
+    key.dataint = greenSize;
+    dreg.attach(key);
 
     displayReady = true;
     return true;
