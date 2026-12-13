@@ -2,10 +2,28 @@
 
 #include <stdint.h>
 
+// Colors are stored as 8-bit RGB channels. A packed integer uses 0xRRGGBB.
 struct Color3 {
     uint8_t r;
     uint8_t g;
     uint8_t b;
+
+    constexpr Color3() : r(0), g(0), b(0) {}
+
+    constexpr Color3(uint8_t red, uint8_t green, uint8_t blue)
+        : r(red), g(green), b(blue) {}
+
+    // Example: Color3(0x1122AA) -> R=0x11, G=0x22, B=0xAA.
+    explicit constexpr Color3(uint32_t rgb)
+        : r(static_cast<uint8_t>((rgb >> 16) & 0xFFu)),
+          g(static_cast<uint8_t>((rgb >> 8) & 0xFFu)),
+          b(static_cast<uint8_t>(rgb & 0xFFu)) {}
+
+    constexpr uint32_t toRGB() const {
+        return (static_cast<uint32_t>(r) << 16) |
+               (static_cast<uint32_t>(g) << 8) |
+               static_cast<uint32_t>(b);
+    }
 };
 
 // Framebuffer-backed display driver. The name is retained for compatibility;
