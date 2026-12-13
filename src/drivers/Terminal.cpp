@@ -9,7 +9,22 @@ constexpr Color3 TERMINAL_FOREGROUND = { 190, 235, 195 };
 
 uint32_t cursorColumn = 0;
 uint32_t cursorRow = 0;
+int fontSize = 1;
 int scaleX = 1, scaleY = 1;
+
+bool applyTextScale() {
+    const int effectiveX = fontSize * scaleX;
+    const int effectiveY = fontSize * scaleY;
+    if (effectiveX < 1 || effectiveX > 4 ||
+        effectiveY < 1 || effectiveY > 4 ||
+        !Display::setTextScale(static_cast<uint8_t>(effectiveX),
+                               static_cast<uint8_t>(effectiveY)))
+        return false;
+    cursorColumn = cursorRow = 0;
+    Terminal::clear();
+    return true;
+}
+
 bool setFontSizeKey(int v) { return Terminal::setFontSize(v); }
 bool setScaleXKey(int v) { return Terminal::setScaleX(v); }
 bool setScaleYKey(int v) { return Terminal::setScaleY(v); }
@@ -119,21 +134,39 @@ bool Terminal::initialize() {
     return true;
 }
 bool Terminal::setFontSize(int v) {
-    if (v < 1 || v > 4 || !Display::setTextScale(static_cast<uint8_t>(v), static_cast<uint8_t>(v)))
+    if (v < 1 || v > 4)
         return false;
-    scaleX = v;
-    scaleY = v;
-    cursorColumn = cursorRow = 0;
-    Terminal::clear();
+    const int previous = fontSize;
+    fontSize = v;
+    if (!applyTextScale()) {
+        fontSize = previous;
+        return false;
+    }
     return true;
 }
+
 bool Terminal::setScaleX(int v) {
-    if (v < 1 || v > 4 || !Display::setTextScale(v, scaleY)) return false;
-    scaleX = v; cursorColumn = cursorRow = 0; Terminal::clear(); return true;
+    if (v < 1 || v > 4)
+        return false;
+    const int previous = scaleX;
+    scaleX = v;
+    if (!applyTextScale()) {
+        scaleX = previous;
+        return false;
+    }
+    return true;
 }
+
 bool Terminal::setScaleY(int v) {
-    if (v < 1 || v > 4 || !Display::setTextScale(scaleX, v)) return false;
-    scaleY = v; cursorColumn = cursorRow = 0; Terminal::clear(); return true;
+    if (v < 1 || v > 4)
+        return false;
+    const int previous = scaleY;
+    scaleY = v;
+    if (!applyTextScale()) {
+        scaleY = previous;
+        return false;
+    }
+    return true;
 }
 
 void Terminal::write(char character) {
