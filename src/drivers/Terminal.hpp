@@ -3,6 +3,8 @@
 
 class Terminal {
 public:
+    // Public colors are useful to kernel diagnostics; normal changes should
+    // go through the setters so the registry and screen stay synchronized.
     static inline Color3 TERMINAL_BACKGROUND = { 8, 12, 10 };
     static inline Color3 TERMINAL_FOREGROUND = { 190, 235, 195 };
 
@@ -10,6 +12,13 @@ public:
     static bool setFontSize(int scale);
     static bool setScaleX(int scale);
     static bool setScaleY(int scale);
+    static bool setForegroundColor(int rgb);
+    static bool setBackgroundColor(int rgb);
+
+    // Switch to the fixed, high-contrast kernel-panic palette and clear the
+    // display. This deliberately does not modify the user's saved registry.
+    static void panicScreen();
+
     static void write(const char* text);
     static void write(char character);
     static void write(int number);
