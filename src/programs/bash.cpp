@@ -158,7 +158,7 @@ void printRegistryInfo(const ShawnOS::Key& key) {
 void commandDreg(const char* args) {
     String action;
     if (!readToken(args, action)) {
-        printLine("usage: registry <list|lookup|info|set|exec> ...");
+        printLine("usage: registry <list|lookup|info|set|exec|save|reload> ...");
         return;
     }
 
@@ -170,6 +170,20 @@ void commandDreg(const char* args) {
         Terminal::write("Keys: ");
         Terminal::write(static_cast<int>(ShawnOS::dreg.size()));
         Terminal::write('\n');
+        return;
+    }
+    if (action.equals("save")) {
+        if (ShawnOS::dreg.save("/etc/registry.cfg"))
+            printLine("registry: saved /etc/registry.cfg");
+        else
+            printLine("registry: save failed; check that / is mounted and /etc exists.");
+        return;
+    }
+    if (action.equals("reload")) {
+        if (ShawnOS::dreg.load("/etc/registry.cfg"))
+            printLine("registry: loaded /etc/registry.cfg");
+        else
+            printLine("registry: load failed; current values were retained where possible.");
         return;
     }
     if (action.equals("exec")) {
@@ -264,7 +278,7 @@ void commandDreg(const char* args) {
         return;
     }
 
-    printLine("usage: registry <list|lookup|info|set|exec> ...");
+    printLine("usage: registry <list|lookup|info|set|exec|save|reload> ...");
 }
 
 void commandHelp() {
@@ -275,6 +289,8 @@ void commandHelp() {
     printLine("  registry info <key>     Read a registry key");
     printLine("  registry set <key> <value>  Update an RW key");
     printLine("  registry exec <key> [args]   Run a registry command");
+    printLine("  registry save                Save writable keys to /etc/registry.cfg");
+    printLine("  registry reload              Reload writable keys from /etc/registry.cfg");
     printLine("  dreg ...                Legacy alias for registry");
     printLine("  dreg info <key>        Show registry key details");
     printLine("  dreg update <key> <value>  Update an RW registry key");

@@ -118,9 +118,13 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: could not create /etc on root partition.\n");
         haltKernel();
     }
-    if (!ShawnOS::dreg.load())
-        Terminal::write("WARNING: registry configuration could not be loaded.\n");
-    Terminal::write("VFS initialized; /etc is persistent on the root partition.\n");
+    Terminal::write("Loading registry configuration from /etc/registry.cfg...\\n");
+    if (!ShawnOS::dreg.load()) {
+        Terminal::write("WARNING: registry configuration could not be loaded.\\n");
+    } else {
+        Terminal::write("Registry configuration loaded (or initialized on first boot).\\n");
+    }
+    Terminal::write("VFS initialized; /etc is persistent on the root partition.\\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bash_entry();
 }
