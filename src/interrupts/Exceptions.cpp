@@ -19,38 +19,16 @@ namespace {
     };
 
     constexpr const char* exceptionNames[32] = {
-        "Division By Zero",
-        "Debug",
-        "Non-Maskable Interrupt",
-        "Breakpoint",
-        "Overflow",
-        "Bound Range Exceeded",
-        "Invalid Opcode",
-        "Device Not Available",
-        "Double Fault",
-        "Coprocessor Segment Overrun",
-        "Invalid TSS",
-        "Segment Not Present",
-        "Stack-Segment Fault",
-        "General Protection Fault",
-        "Page Fault",
-        "Reserved",
-        "x87 Floating Point",
-        "Alignment Check",
-        "Machine Check",
-        "SIMD Floating Point",
-        "Virtualization Exception",
-        "Control Protection Exception",
-        "Reserved",
-        "Reserved",
-        "Reserved",
-        "Reserved",
-        "Reserved",
-        "Reserved",
-        "Hypervisor Injection",
-        "VMM Communication",
-        "Security Exception",
-        "Reserved"
+        "Division By Zero", "Debug", "Non-Maskable Interrupt", "Breakpoint",
+        "Overflow", "Bound Range Exceeded", "Invalid Opcode",
+        "Device Not Available", "Double Fault", "Coprocessor Segment Overrun",
+        "Invalid TSS", "Segment Not Present", "Stack-Segment Fault",
+        "General Protection Fault", "Page Fault", "Reserved",
+        "x87 Floating Point", "Alignment Check", "Machine Check",
+        "SIMD Floating Point", "Virtualization Exception",
+        "Control Protection Exception", "Reserved", "Reserved", "Reserved",
+        "Reserved", "Reserved", "Reserved", "Hypervisor Injection",
+        "VMM Communication", "Security Exception", "Reserved"
     };
 
     volatile bool panicInProgress = false;
@@ -74,32 +52,14 @@ namespace {
         for (;;)
             asm volatile("hlt");
     }
+
+    void writePanicHeader() {
+        Terminal::panicScreen();
+        Terminal::write(": (\n\n");
+        Terminal::write("ShawnOS ran into a problem and needs to stop.\n");
+        Terminal::write("A fatal kernel error occurred.\n\n");
+    }
 }
-
-#include <cstdint>
-
-// 16x16 bitmap
-// 1 = white, 0 = blue
-// Rows are ordered top-to-bottom; columns left-to-right.
-
-constexpr uint8_t bitmap[16][16] = {
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0},
-    {0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
-};
 
 extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     asm volatile("cli" : : : "memory");
@@ -109,14 +69,8 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
         haltForever();
     panicInProgress = true;
 
-    Terminal::TERMINAL_BACKGROUND = Color3{ 0, 0, 255 };
-    Terminal::TERMINAL_FOREGROUND = Color3{ 0, 0, 0 };
-    Terminal::clear(); // Call clear() if you want the blue background to fill the screen immediately
-
-
-    Terminal::write("\n");
-    Terminal::write("============================================================\n");
-    Terminal::write("                    KERNEL PANIC\n");
+    writePanicHeader();
+    Terminal::write("KERNEL PANIC\n");
     Terminal::write("============================================================\n");
 
     if (frame == nullptr) {
@@ -172,19 +126,20 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     haltForever();
 }
 
-
-// Explicit panic entry point. This halts the current CPU; no APIC/SMP
-// broadcast is claimed because the current boot path has no SMP setup.
+// Explicit panic entry point. The current boot path is single-core; this
+// reports the reason and halts the current CPU without claiming an SMP stop.
 extern "C" [[noreturn]] void shawnos_kernel_panic(const char* reason) {
-    panicInProgress = true;
     asm volatile("cli" : : : "memory");
-    Terminal::write("\n============================================================\n");
-    Terminal::write("                    KERNEL PANIC\n");
-    Terminal::write("============================================================\n");
+    if (panicInProgress)
+        haltForever();
+    panicInProgress = true;
+
+    writePanicHeader();
+    Terminal::write("KERNEL PANIC\n");
     Terminal::write("Reason: ");
     Terminal::write(reason ? reason : "unspecified");
-    Terminal::write("\nThe system cannot safely continue. CPU halted.\n");
-    for (;;) asm volatile("hlt");
+    Terminal::write("\n\nThe system cannot safely continue. CPU halted.\n");
+    haltForever();
 }
 
 extern "C" int shawnos_kernel_panic_state() {
