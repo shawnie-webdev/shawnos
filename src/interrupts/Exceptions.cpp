@@ -1,6 +1,8 @@
 #include "../drivers/Terminal.hpp"
 #include <stdint.h>
 
+#include "../drivers/Display.hpp"
+
 namespace {
     struct __attribute__((packed)) ExceptionFrame {
         uint32_t edi;
@@ -55,9 +57,13 @@ namespace {
 
     void writePanicHeader() {
         Terminal::panicScreen();
-        Terminal::write(":(\n\n");
-        Terminal::write("ShawnOS ran into a problem and needs to stop.\n");
-        Terminal::write("A fatal kernel error occurred.\n\n");
+
+        Terminal::write("\n ##      ### |\n");
+        Terminal::write(" ##     #    |                -==[ UH OH ]==-               \n");
+        Terminal::write("        #    | ShawnOS ran into a problem and needs to stop.\n");
+        Terminal::write(" ##     #    |       A fatal kernel error has occurred.     \n");
+        Terminal::write(" ##      ### |\n\n");
+
     }
 }
 
@@ -77,6 +83,9 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
         Terminal::write("Fatal CPU exception: missing exception frame.\n");
         haltForever();
     }
+
+    Terminal::write("Frame vector: ");
+    Terminal::write(static_cast<int>(frame->vector));
 
     if (frame->vector < 32) {
         Terminal::write("Exception: ");
