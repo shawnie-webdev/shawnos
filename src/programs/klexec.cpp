@@ -9,10 +9,11 @@ using namespace VFS;
 /* .kle FILE HEADER
     0x00 - 0x08 - On start size
     0x09 - 0x11 - On end size
-    0x12 - 0x20 - .kle file header check
+    0x12 - 0x1A - Page size
+    0x1A - 0x2A - .kle file header check
 
     KLE FILE HEADER CHECK 
-    ValidKLE-SOSxxx
+    ValidKLE-SOSxxx[null terminator]
 
     * where 'xxx' is a 3-digit number
     * 'xxx' is a KLE file version, for
@@ -28,6 +29,8 @@ void KLExecutable::initialize(String filepath) {
         fileData,
         sizeof(fileData)
     );
+
+
 
     // Create a proccess and get a PID
     pid = ProcessManager::createProcess("klexecutable");
