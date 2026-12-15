@@ -178,7 +178,7 @@ bool load(const char* path) {
     static const char prefix[]="ValidKLE-SOS";
     for(uint32_t i=0;i<12;++i)if(sig[i]!=(uint8_t)prefix[i]){Heap::kfree(file);return false;}
     if(sig[12]!='0'||sig[13]!='0'||sig[14]!='2'||sig[15]!=0||
-       u64(file+8)!=0||u32(file+18)!=PAGE_SIZE||
+       u64(file+8)!=0||u16(file+16)!=0||u32(file+18)!=PAGE_SIZE||u32(file+22)!=0||
        u64(file)!=(uint64_t)(fileSize-KLE_HEADER_SIZE)) {Heap::kfree(file);return false;}
 
     const uint8_t* elf=file+KLE_HEADER_SIZE;
@@ -206,7 +206,8 @@ bool load(const char* path) {
             bases[i]=total;total+=s.size;++allocCount;
         }
     }
-    if(!ok||!total||total>4u*1024u*1024u||!allocCount){Heap::kfree(file);return false;}
+    if(!ok||!total||total>4u*1024u*1024u||!allocCount||
+       sections[h.shstrndx].type!=SHT_STRTAB){Heap::kfree(file);return false;}
     void* image=Heap::kmalloc(total);
     if(!image){Heap::kfree(file);return false;}
     auto* out=static_cast<uint8_t*>(image);
