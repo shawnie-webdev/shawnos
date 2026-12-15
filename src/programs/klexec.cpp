@@ -43,6 +43,9 @@ static_assert(sizeof(Section)==40u, "ELF section layout");
 static_assert(sizeof(Symbol)==16u, "ELF symbol layout");
 static_assert(sizeof(Rel)==8u, "ELF REL layout");
 
+struct ExportedSymbol { char name[64]; uint32_t address; bool used; };
+ExportedSymbol exportedSymbols[64] = {};
+
 struct Record {
     KLE::ModuleInfo info;
     void* image;
@@ -127,7 +130,10 @@ bool readSymbol(const uint8_t* elf,uint32_t elfSize,const Section& symtab,uint32
     out->info=p[12];out->other=p[13];out->shndx=u16(p+14);return true;
 }
 uint32_t exportedSymbol(const char* name) {
-    if(strEqual(name,"KLE_Print"))return reinterpret_cast<uint32_t>(&KLE::KLE_Print);
+    if (!name) return 0;
+    for (uint32_t i=0;i<64;++i)
+        if (exportedSymbols[i].used && strEqual(exportedSymbols[i].name,name))
+            return exportedSymbols[i].address;
     return 0;
 }
 bool resolveSymbol(const uint8_t* elf,uint32_t elfSize,const Section* sections,
@@ -153,7 +159,26 @@ namespace KLE {
 bool initialize() {
     if (initialized) return true;
     for(uint32_t i=0;i<MAX_MODULES;++i)modules[i]=Record{};
-    initialized=true;return true;
+    for(uint32_t i=0;i<64;++i)exportedSymbols[i]=ExportedSymbol{};
+    initialized=true;
+    return registerSymbol("KLE_Print",reinterpret_cast<uint32_t>(&KLE_Print));
+}
+bool registerSymbol(const char* name,uint32_t address) {
+    if(!initialized||!name||!name[0]||!address)return false;
+    for(uint32_t i=0;i<64;++i)if(exportedSymbols[i].used&&strEqual(exportedSymbols[i].name,name))
+        return exportedSymbols[i].address==address;
+    for(uint32_t i=0;i<64;++i)if(!exportedSymbols[i].used) {
+        if(!copyName(exportedSymbols[i].name,sizeof(exportedSymbols[i].name),name))return false;
+        exportedSymbols[i].address=address;exportedSymbols[i].used=true;return true;
+    }
+    return false;
+}
+bool unregisterSymbol(const char* name) {
+    if(!initialized||!name)return false;
+    for(uint32_t i=0;i<64;++i)if(exportedSymbols[i].used&&strEqual(exportedSymbols[i].name,name)) {
+        exportedSymbols[i]=ExportedSymbol{};return true;
+    }
+    return false;
 }
 extern "C" void KLE_Print(const char* text) {
     if(text)Terminal::write(text);

@@ -12,6 +12,8 @@ namespace KLE {
         uint32_t entryAddress;
     };
     bool initialize();
+    bool registerSymbol(const char* name, uint32_t address);
+    bool unregisterSymbol(const char* name);
     bool load(const char* path);
     bool unload(const char* name);
     uint32_t count();
