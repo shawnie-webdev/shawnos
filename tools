@@ -130,6 +130,80 @@ run_qemu() {
     qemu-system-i386 "${qemu_args[@]}"
 }
 
+
+inject_file() {
+    local source="$2"
+    local destination="\${3:-}"
+    local image="shawnos-disk.img"
+    local signature type start_lba partition_offset drive
+    local bytes_per_sector reserved_sectors fat_count sectors_per_fat parent
+
+    if [ ! -f "$source" ]; then echo "[ERROR] Source file not found: $source"; return 1; fi
+    if [ ! -f "$image" ]; then echo "[ERROR] Disk image not found: $image"; return 1; fi
+    for tool in mcopy mdir mmd od; do
+        command -v "$tool" >/dev/null 2>&1 || { echo "[ERROR] Missing '$tool'. Install mtools and coreutils."; return 1; }
+    done
+
+    [ -n "$destination" ] || destination="/$(basename "$source")"
+    destination="/\${destination#/}"
+    destination="\${destination%/}"
+    if [ -z "$destination" ] || [ "$destination" = "/" ] ||
+       [[ "$destination" == *".."* || "$destination" == *"\\"* ]]; then
+        echo "[ERROR] Invalid destination path: $destination"; return 1
+    fi
+
+    # Locate a FAT32 partition in the MBR (types 0x0b, 0x0c, 0x1b, 0x1c).
+    signature=$(od -An -tx1 -j 510 -N2 "$image" | tr -d ' \n')
+    [ "$signature" = "55aa" ] || { echo "[ERROR] Invalid MBR signature in $image."; return 1; }
+
+    start_lba=""
+    for index in 0 1 2 3; do
+        entry=$((446 + index * 16))
+        type=$(od -An -tu1 -j $((entry + 4)) -N1 "$image" | tr -d ' ')
+        case "$type" in
+            11|12|27|28)
+                start_lba=$(od -An -tu4 -j $((entry + 8)) -N4 "$image" | tr -d ' ')
+                break ;;
+        esac
+    done
+    if [ -z "$start_lba" ] || [ "$start_lba" -eq 0 ]; then
+        echo "[ERROR] No FAT32 partition found in $image."; return 1
+    fi
+
+    partition_offset=$((start_lba * 512))
+    drive="\${image}@@\${partition_offset}"
+
+    # Validate the FAT32 BPB before allowing mtools to modify the image.
+    bytes_per_sector=$(od -An -tu2 -j $((partition_offset + 11)) -N2 "$image" | tr -d ' ')
+    reserved_sectors=$(od -An -tu2 -j $((partition_offset + 14)) -N2 "$image" | tr -d ' ')
+    fat_count=$(od -An -tu1 -j $((partition_offset + 16)) -N1 "$image" | tr -d ' ')
+    sectors_per_fat=$(od -An -tu4 -j $((partition_offset + 36)) -N4 "$image" | tr -d ' ')
+    signature=$(od -An -tx1 -j $((partition_offset + 510)) -N2 "$image" | tr -d ' \n')
+    if [ "$signature" != "55aa" ] || [ "$bytes_per_sector" != "512" ] ||
+       [ "$reserved_sectors" -lt 1 ] || [ "$fat_count" -lt 1 ] ||
+       [ "$sectors_per_fat" -lt 1 ]; then
+        echo "[ERROR] FAT32 boot-sector validation failed at LBA $start_lba."
+        echo "[ERROR] Refusing to modify a damaged or incorrectly formatted image."
+        return 1
+    fi
+
+    echo "[DISK] $image, FAT32 partition at LBA $start_lba (byte offset $partition_offset)"
+    parent="\${destination%/*}"
+    if [ -n "$parent" ] && [ "$parent" != "/" ]; then
+        if ! mdir -i "$drive" "::$parent" >/dev/null 2>&1; then
+            echo "[MKDIR] $parent"
+            mmd -s -i "$drive" "::$parent"
+        fi
+    fi
+
+    echo "[COPY] $source -> ::$destination"
+    mcopy -o -i "$drive" "$source" "::$destination"
+    if ! mdir -i "$drive" "::$parent" 2>/dev/null | grep -Fq "$(basename "$destination")"; then
+        echo "[ERROR] Could not verify copied file: $destination"; return 1
+    fi
+    echo "[SUCCESS] Injected $destination"
+}
+
 case "${1:-}" in
     buildgrub)
         build_iso
@@ -146,6 +220,14 @@ case "${1:-}" in
         ;;
     grub)
         nano iso/boot/grub/grub.cfg
+        ;;
+    inject)
+        if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+            echo "Usage: ./tools inject <source-file> [destination-path]"
+            echo "Example: ./tools inject HELLO.KLE /MODULES/HELLO.KLE"
+            exit 1
+        fi
+        inject_file "$@"
         ;;
     klepack)
         if [ "$#" -ne 3 ]; then
@@ -170,7 +252,7 @@ case "${1:-}" in
     *)
         echo "ShawnOS Build Tools"
         echo
-        echo "Usage: ./tools {link|build|buildgrub|run|grub|klepack|clean|newfile|push}"
+        echo "Usage: ./tools {link|build|buildgrub|run|grub|inject|klepack|clean|newfile|push}"
         exit 1
         ;;
 esac
