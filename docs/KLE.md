@@ -19,7 +19,7 @@ halt the whole kernel.
 
 The ELF object must contain allocatable sections, a symbol table, and a
 `KLE_Entry` symbol. `KLE_Shutdown` is optional. Supported relocations are
-`R_386_32` and `R_386_PC32`; `R_386_NONE` is ignored. The only kernel symbol
+`R_386_32`, `R_386_PC32`, and `R_386_PLT32`; `R_386_NONE` is ignored. The only kernel symbol
 currently exported is `KLE_Print`.
 
 ## Building a module
@@ -39,12 +39,12 @@ A minimal module exports:
 extern "C" void KLE_Print(const char*);
 
 extern "C" bool KLE_Entry() {
-    KLE_Print("Hello from a ShawnOS kernel module.\\n");
+    KLE_Print("Hello from a ShawnOS kernel module.\n");
     return true;
 }
 
 extern "C" void KLE_Shutdown() {
-    KLE_Print("Hello module stopped.\\n");
+    KLE_Print("Hello module stopped.\n");
 }
 ```
 

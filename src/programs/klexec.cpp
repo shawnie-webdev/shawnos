@@ -19,6 +19,7 @@ constexpr uint32_t EM_386 = 3u;
 constexpr uint32_t R_386_NONE = 0u;
 constexpr uint32_t R_386_32 = 1u;
 constexpr uint32_t R_386_PC32 = 2u;
+constexpr uint32_t R_386_PLT32 = 4u;
 constexpr uint32_t SHN_UNDEF = 0u;
 constexpr uint32_t SHN_ABS = 0xFFF1u;
 
@@ -236,7 +237,7 @@ bool load(const char* path) {
                 uint32_t offset=u32(elf+ro),info=u32(elf+ro+4);
                 uint32_t type=info&0xffu,symIndex=info>>8;
                 if(type==R_386_NONE)continue;
-                if((type!=R_386_32&&type!=R_386_PC32)||offset>target.size||4u>target.size-offset){ok=false;break;}
+                if((type!=R_386_32&&type!=R_386_PC32&&type!=R_386_PLT32)||offset>target.size||4u>target.size-offset){ok=false;break;}
                 uint32_t symbol=0;
                 if(!resolveSymbol(elf,elfSize,sections,h.shnum,bases,symtab,strings,strsec.size,symIndex,&symbol)){ok=false;break;}
                 uint32_t place=reinterpret_cast<uint32_t>(out)+bases[relsec.info]+offset;
