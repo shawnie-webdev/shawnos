@@ -1,29 +1,20 @@
 #pragma once
-
 #include <stdint.h>
-#include "../libc/String.hpp"
-
-struct KLExecutable {
-    // Parsed KLE header fields.
-    uint64_t onstart_size;
-    uint64_t onend_size;
-    uint32_t pagesize;
-    uint32_t pid;
-
-    // Owned allocations. fileData contains the complete on-disk image;
-    // onstart/onend point to separately allocated, copied section buffers.
-    uint8_t* fileData;
-    uint8_t* onstart;
-    uint8_t* onend;
-    uint32_t fileSize;
-    bool loaded;
-
-    KLExecutable();
-
-    // Loads and validates a KLE image into kernel heap memory.
-    // This does NOT execute the image.
-    void initialize(ShawnOS::String filepath);
-    void unload();
-
-    void execute();
-};
+namespace KLE {
+    constexpr uint32_t MAX_MODULES = 16u;
+    constexpr uint32_t PAGE_SIZE = 4096u;
+    enum class State : uint8_t { Empty, Loaded, Initializing, Active, Stopping, Failed };
+    struct ModuleInfo {
+        char name[64];
+        State state;
+        uint32_t imageSize;
+        uint32_t sectionCount;
+        uint32_t entryAddress;
+    };
+    bool initialize();
+    bool load(const char* path);
+    bool unload(const char* name);
+    uint32_t count();
+    bool getInfo(uint32_t index, ModuleInfo* output);
+    extern "C" void KLE_Print(const char* text);
+}

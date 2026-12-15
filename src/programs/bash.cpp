@@ -1,4 +1,5 @@
 #include "bash.hpp"
+#include "klexec.hpp"
 #include "../drivers/__init__.hpp"
 #include "../libc/String.hpp"
 #include "../libc/Registry.hpp"
@@ -307,6 +308,9 @@ void commandHelp() {
     printLine("  echo \"text\" > <file>  Write text to a file");
     printLine("  shutdown         Power off using ACPI");
     printLine("  reboot           Restart using ACPI");
+    printLine("  kle load <file>  Load a Ring 0 kernel module");
+    printLine("  kle unload <name> Stop and unload a module");
+    printLine("  kle list         List loaded kernel modules");
     printLine("  spm              Shawn's Package Manager");
     printLine("  exit             Return from the shell");
 }
@@ -646,6 +650,44 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
                 Terminal::write(reinterpret_cast<const char*>(buffer));
                 Terminal::write('\n');
             }
+        }
+    } else if (command.equals("kle")) {
+        String action;
+        if (!readToken(cursor, action)) {
+            printLine("usage: kle <load|unload|list> ...");
+        } else if (action.equals("load")) {
+            String path;
+            if (!readToken(cursor, path)) printLine("usage: kle load <file.KLE>");
+            else if (KLE::load(path.c_str())) printLine("KLE: module loaded and initialized in Ring 0.");
+            else printLine("KLE: load failed (format, relocation, symbol, or initialization error).");
+        } else if (action.equals("unload")) {
+            String name;
+            if (!readToken(cursor, name)) printLine("usage: kle unload <module-name>");
+            else if (KLE::unload(name.c_str())) printLine("KLE: module stopped and memory released.");
+            else printLine("KLE: module not found or could not be unloaded.");
+        } else if (action.equals("list")) {
+            bool any = false;
+            for (uint32_t i = 0; i < KLE::MAX_MODULES; ++i) {
+                KLE::ModuleInfo info{};
+                if (!KLE::getInfo(i, &info)) continue;
+                any = true;
+                Terminal::write(info.name);
+                Terminal::write("  state=");
+                switch (info.state) {
+                    case KLE::State::Loaded: Terminal::write("loaded"); break;
+                    case KLE::State::Initializing: Terminal::write("initializing"); break;
+                    case KLE::State::Active: Terminal::write("active"); break;
+                    case KLE::State::Stopping: Terminal::write("stopping"); break;
+                    case KLE::State::Failed: Terminal::write("failed"); break;
+                    default: Terminal::write("unknown"); break;
+                }
+                Terminal::write("  bytes=");
+                Terminal::write(static_cast<int>(info.imageSize));
+                Terminal::write('\n');
+            }
+            if (!any) printLine("KLE: no modules loaded.");
+        } else {
+            printLine("usage: kle <load|unload|list> ...");
         }
     } else if (command.equals("echo")) {
         commandEcho(cursor);

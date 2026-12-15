@@ -1,5 +1,6 @@
 #include "drivers/__init__.hpp"
 #include "programs/bash.hpp"
+#include "programs/klexec.hpp"
 #include "api/pmm.hpp"
 #include "memory/vmm.hpp"
 #include "memory/heap.hpp"
@@ -98,7 +99,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
             Terminal::write("ERROR: FAT32 first-boot formatting failed.\n");
             haltKernel();
         }
-        Terminal::write("FAT32 formatting complete.\\n");
+        Terminal::write("FAT32 formatting complete.\n");
     } else {
         Terminal::write("Root partition contains data; filesystem will not be reformatted.\n");
     }
@@ -125,6 +126,11 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("Registry configuration loaded (or initialized on first boot).\n");
     }
     Terminal::write("VFS initialized; /etc is persistent on the root partition.\n");
+    if (!KLE::initialize()) {
+        Terminal::write("ERROR: KLE module manager initialization failed.\n");
+        haltKernel();
+    }
+    Terminal::write("KLE kernel module manager initialized.\n");
     Terminal::write("ShawnOS CLI starting...\n");
     bash_entry();
 }

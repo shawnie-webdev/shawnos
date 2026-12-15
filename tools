@@ -147,6 +147,13 @@ case "${1:-}" in
     grub)
         nano iso/boot/grub/grub.cfg
         ;;
+    klepack)
+        if [ "$#" -ne 3 ]; then
+            echo "Usage: ./tools klepack <module.o> <output.KLE>"
+            exit 1
+        fi
+        python3 scripts/klepack.py "$2" "$3"
+        ;;
     clean)
         rm -rf compile build/*
         echo "[CLEAN] Build files removed."
@@ -163,7 +170,7 @@ case "${1:-}" in
     *)
         echo "ShawnOS Build Tools"
         echo
-        echo "Usage: ./tools {link|build|buildgrub|run|grub|clean|newfile|push}"
+        echo "Usage: ./tools {link|build|buildgrub|run|grub|klepack|clean|newfile|push}"
         exit 1
         ;;
 esac
