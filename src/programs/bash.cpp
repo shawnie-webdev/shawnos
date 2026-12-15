@@ -656,8 +656,10 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
         if (!readToken(cursor, action)) {
             printLine("usage: kle <load|unload|list> ...");
         } else if (action.equals("load")) {
+            String requested;
             String path;
-            if (!readToken(cursor, path)) printLine("usage: kle load <file.KLE>");
+            if (!readToken(cursor, requested)) printLine("usage: kle load <file.KLE>");
+            else if (!resolvePath(cwd, requested, path)) printLine("KLE: invalid or overlong module path.");
             else if (KLE::load(path.c_str())) printLine("KLE: module loaded and initialized in Ring 0.");
             else printLine("KLE: load failed (format, relocation, symbol, or initialization error).");
         } else if (action.equals("unload")) {
