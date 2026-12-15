@@ -226,8 +226,9 @@ bool load(const char* path) {
         for(uint32_t ri=0;ri<h.shnum&&ok;++ri) {
             Section& relsec=sections[ri];
             if(relsec.type!=SHT_REL||relsec.info>=h.shnum)continue;
-            if(relsec.link!=si||(sections[relsec.info].flags&SHF_ALLOC)==0||
-               relsec.entsize!=sizeof(Rel)||relsec.size%sizeof(Rel)!=0){ok=false;break;}
+            if(relsec.link!=si)continue;
+            if((sections[relsec.info].flags&SHF_ALLOC)==0)continue;
+            if(relsec.entsize!=sizeof(Rel)||relsec.size%sizeof(Rel)!=0){ok=false;break;}
             Section& target=sections[relsec.info];
             for(uint32_t r=0;r<relsec.size/sizeof(Rel);++r) {
                 uint32_t ro=relsec.offset+r*sizeof(Rel);
@@ -258,7 +259,9 @@ bool load(const char* path) {
         }
     }
     Heap::kfree(file);
-    if(!ok||!foundSymtab||!entry){releaseImage(image);return false;}
+    const uint32_t imageBase=reinterpret_cast<uint32_t>(image);
+    if(!ok||!foundSymtab||!entry||entry<imageBase||entry>=imageBase+total||
+       (shutdown&&(shutdown<imageBase||shutdown>=imageBase+total))){releaseImage(image);return false;}
 
     Record& record=modules[slot];
     if(!copyName(record.info.name,sizeof(record.info.name),moduleName)){releaseImage(image);return false;}

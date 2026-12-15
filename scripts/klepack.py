@@ -22,7 +22,7 @@ def main() -> int:
     elf_type, machine = struct.unpack_from("<HH", payload, 16)
     if elf_type != 1 or machine != 3:
         raise SystemExit("KLE: input must be ELF32 ET_REL for i386")
-    header = struct.pack("<QQI6s16s", len(payload), 0, PAGE_SIZE, b"\0" * 6, SIGNATURE)
+    header = struct.pack("<QQ2sI4s16s", len(payload), 0, b"\0" * 2, PAGE_SIZE, b"\0" * 4, SIGNATURE)
     if len(header) != 42:
         raise SystemExit("KLE: internal header-size error")
     destination.write_bytes(header + payload)
