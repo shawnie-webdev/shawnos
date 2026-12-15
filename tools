@@ -179,11 +179,21 @@ inject_file() {
     fat_count=$(od -An -tu1 -j $((partition_offset + 16)) -N1 "$image" | tr -d ' ')
     sectors_per_fat=$(od -An -tu4 -j $((partition_offset + 36)) -N4 "$image" | tr -d ' ')
     signature=$(od -An -tx1 -j $((partition_offset + 510)) -N2 "$image" | tr -d ' \n')
+    fat_offset=$((partition_offset + reserved_sectors * bytes_per_sector))
+    media_descriptor=$(od -An -tx1 -j $((partition_offset + 21)) -N1 "$image" | tr -d ' \n')
+    fat_header=$(od -An -tx1 -j "$fat_offset" -N4 "$image" | tr -s ' ' | sed 's/^ //;s/ $//')
+    expected_fat_header="$media_descriptor ff ff 0f"
     if [ "$signature" != "55aa" ] || [ "$bytes_per_sector" != "512" ] ||
        [ "$reserved_sectors" -lt 1 ] || [ "$fat_count" -lt 1 ] ||
        [ "$sectors_per_fat" -lt 1 ]; then
         echo "[ERROR] FAT32 boot-sector validation failed at LBA $start_lba."
         echo "[ERROR] Refusing to modify a damaged or incorrectly formatted image."
+        return 1
+    fi
+    if [ "$fat_header" != "$expected_fat_header" ]; then
+        echo "[ERROR] FAT32 table header is invalid at byte offset $fat_offset."
+        echo "[ERROR] Expected '$expected_fat_header', found '$fat_header'."
+        echo "[ERROR] Recreate/format the disk image before injecting files."
         return 1
     fi
 
