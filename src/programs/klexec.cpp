@@ -296,8 +296,8 @@ bool load(const char* path) {
     record.info.state=State::Loaded;record.info.imageSize=total;
     record.info.sectionCount=allocCount;record.info.entryAddress=entry;
     record.info.state=State::Initializing;
-    bool (*start)()=reinterpret_cast<bool(*)()>(entry);
-    if(!start()) {
+    bool (*entryPoint)()=reinterpret_cast<bool(*)()>(entry);
+    if(!entryPoint()) {
         if (record.shutdown) record.shutdown();
         record.info.state=State::Failed;
         releaseImage(record.image);record=Record{};return false;
