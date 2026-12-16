@@ -4,140 +4,141 @@
 #include <stdint.h>
 
 namespace {
+    uint32_t cursorColumn = 0;
+    uint32_t cursorRow = 0;
+    int fontSize = 1;
+    int scaleX = 1, scaleY = 1;
 
-uint32_t cursorColumn = 0;
-uint32_t cursorRow = 0;
-int fontSize = 1;
-int scaleX = 1, scaleY = 1;
-
-bool applyTextScale() {
-    if (!isInit) { return; }
-    const int effectiveX = fontSize * scaleX;
-    const int effectiveY = fontSize * scaleY;
-    if (effectiveX < 1 || effectiveX > 4 ||
-        effectiveY < 1 || effectiveY > 4 ||
-        !Display::setTextScale(static_cast<uint8_t>(effectiveX),
-                               static_cast<uint8_t>(effectiveY)))
-        return false;
-    cursorColumn = cursorRow = 0;
-    Terminal::clear();
-    return true;
-}
-
-bool setFontSizeKey(int v) { return Terminal::setFontSize(v); }
-bool setScaleXKey(int v) { return Terminal::setScaleX(v); }
-bool setScaleYKey(int v) { return Terminal::setScaleY(v); }
-bool setForegroundColorKey(int v) { return Terminal::setForegroundColor(v); }
-bool setBackgroundColorKey(int v) { return Terminal::setBackgroundColor(v); }
-
-void scrollIfNeeded() {
-    if (!isInit) { return; }
-    const uint32_t lineCount = Display::getRows();
-    if (lineCount == 0)
-        return;
-
-    while (cursorRow >= lineCount) {
-        Display::scrollUp(1, Terminal::TERMINAL_BACKGROUND);
-        cursorRow = lineCount - 1;
-    }
-}
-
-void drawAtCursor(char character) {
-    if (!isInit) { return; }
-    Display::drawCharacter(cursorColumn, cursorRow, character,
-                           Terminal::TERMINAL_FOREGROUND,
-                           Terminal::TERMINAL_BACKGROUND);
-}
-
-void drawCursor() {
-    drawAtCursor('_');
-}
-
-void putCharacter(char character) {
-    if (!Display::isInitialized())
-        return;
-    if (!isInit) { return; }
-
-    const uint32_t columnCount = Display::getColumns();
-    if (columnCount == 0 || Display::getRows() == 0)
-        return;
-
-    if (character == '\n') {
-        drawAtCursor(' ');
-        cursorColumn = 0;
-        ++cursorRow;
-        scrollIfNeeded();
-        drawCursor();
-        return;
+    bool applyTextScale() {
+        if (!isInit) { return false; }
+        const int effectiveX = fontSize * scaleX;
+        const int effectiveY = fontSize * scaleY;
+        if (effectiveX < 1 || effectiveX > 4 ||
+            effectiveY < 1 || effectiveY > 4 ||
+            !Display::setTextScale(static_cast<uint8_t>(effectiveX),
+                                   static_cast<uint8_t>(effectiveY)))
+            return false;
+        cursorColumn = cursorRow = 0;
+        Terminal::clear();
+        return true;
     }
 
-    if (character == '\r') {
-        drawAtCursor(' ');
-        cursorColumn = 0;
-        drawCursor();
-        return;
+    bool setFontSizeKey(int v) { return Terminal::setFontSize(v); }
+    bool setScaleXKey(int v) { return Terminal::setScaleX(v); }
+    bool setScaleYKey(int v) { return Terminal::setScaleY(v); }
+    bool setForegroundColorKey(int v) { return Terminal::setForegroundColor(v); }
+    bool setBackgroundColorKey(int v) { return Terminal::setBackgroundColor(v); }
+
+    void scrollIfNeeded() {
+        if (!isInit) { return; }
+        const uint32_t lineCount = Display::getRows();
+        if (lineCount == 0)
+            return;
+
+        while (cursorRow >= lineCount) {
+            Display::scrollUp(1, Terminal::TERMINAL_BACKGROUND);
+            cursorRow = lineCount - 1;
+        }
     }
 
-    if (character == '\b') {
-        drawAtCursor(' ');
-        if (cursorColumn > 0) {
-            --cursorColumn;
-        } else if (cursorRow > 0) {
-            --cursorRow;
-            cursorColumn = columnCount - 1;
-        } else {
+    void drawAtCursor(char character) {
+        if (!isInit) { return; }
+        Display::drawCharacter(cursorColumn, cursorRow, character,
+                               Terminal::TERMINAL_FOREGROUND,
+                               Terminal::TERMINAL_BACKGROUND);
+    }
+
+    void drawCursor() {
+        drawAtCursor('_');
+    }
+
+    void putCharacter(char character) {
+        if (!Display::isInitialized())
+            return;
+        if (!isInit) { return; }
+
+        const uint32_t columnCount = Display::getColumns();
+        if (columnCount == 0 || Display::getRows() == 0)
+            return;
+
+        if (character == '\n') {
+            drawAtCursor(' ');
+            cursorColumn = 0;
+            ++cursorRow;
+            scrollIfNeeded();
+            drawCursor();
             return;
         }
-        drawAtCursor(' ');
+
+        if (character == '\r') {
+            drawAtCursor(' ');
+            cursorColumn = 0;
+            drawCursor();
+            return;
+        }
+
+        if (character == '\b') {
+            drawAtCursor(' ');
+            if (cursorColumn > 0) {
+                --cursorColumn;
+            } else if (cursorRow > 0) {
+                --cursorRow;
+                cursorColumn = columnCount - 1;
+            } else {
+                return;
+            }
+            drawAtCursor(' ');
+            drawCursor();
+            return;
+        }
+
+        if (character == '\t') {
+            const uint32_t spaces = 4u - (cursorColumn % 4u);
+            for (uint32_t i = 0; i < spaces; ++i)
+                putCharacter(' ');
+            return;
+        }
+
+        if (static_cast<uint8_t>(character) < 32 ||
+            static_cast<uint8_t>(character) > 127)
+            character = '?';
+
+        if (cursorColumn >= columnCount) {
+            cursorColumn = 0;
+            ++cursorRow;
+            scrollIfNeeded();
+        }
+
+        drawAtCursor(character);
+        ++cursorColumn;
+
+        if (cursorColumn >= columnCount) {
+            cursorColumn = 0;
+            ++cursorRow;
+            scrollIfNeeded();
+        }
+
         drawCursor();
-        return;
     }
 
-    if (character == '\t') {
-        const uint32_t spaces = 4u - (cursorColumn % 4u);
-        for (uint32_t i = 0; i < spaces; ++i)
-            putCharacter(' ');
-        return;
+    void writeUnsigned(uint32_t number) {
+        if (number >= 10)
+            writeUnsigned(number / 10);
+        putCharacter(static_cast<char>('0' + (number % 10)));
     }
 
-    if (static_cast<uint8_t>(character) < 32 ||
-        static_cast<uint8_t>(character) > 127)
-        character = '?';
+    bool isInit = false;
 
-    if (cursorColumn >= columnCount) {
-        cursorColumn = 0;
-        ++cursorRow;
-        scrollIfNeeded();
+    bool setIsInit(int v) {
+        if (v == 0 || v == 1) {
+            isInit = static_cast<bool>(v);
+            return true;
+        } else {
+            return false;
+        }
+
     }
-
-    drawAtCursor(character);
-    ++cursorColumn;
-
-    if (cursorColumn >= columnCount) {
-        cursorColumn = 0;
-        ++cursorRow;
-        scrollIfNeeded();
-    }
-
-    drawCursor();
 }
-
-void writeUnsigned(uint32_t number) {
-    if (number >= 10)
-        writeUnsigned(number / 10);
-    putCharacter(static_cast<char>('0' + (number % 10)));
-}
-
-bool isInit = false;
-
-bool setIsInit(int v) {
-    if (v == 0 || v == 1) {
-        isInit = static_cast<bool>(v);
-    }
-
-}
-
-
 
 bool Terminal::initialize() {
     if (!Display::isInitialized())
