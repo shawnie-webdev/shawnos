@@ -1,6 +1,7 @@
 #include "../drivers/Terminal.hpp"
 #include <stdint.h>
 
+#include "../libc/Registry.hpp"
 #include "../drivers/Display.hpp"
 
 namespace {
@@ -131,6 +132,8 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     Terminal::write("The system cannot safely continue.\n");
     Terminal::write("ShawnOS has been halted.\n");
     Terminal::write("============================================================\n");
+
+    ShawnOS::dreg.updateInt("kernel/recovery", 1);
 
     haltForever();
 }
