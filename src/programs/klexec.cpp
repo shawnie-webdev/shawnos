@@ -138,7 +138,7 @@ uint32_t exportedSymbol(const char* name) {
     return 0;
 }
 bool resolveSymbol(const uint8_t* elf,uint32_t elfSize,const Section* sections,
-                   uint32_t sectionCount,const uint32_t* bases,
+                   uint32_t sectionCount,const uint32_t* bases,uint32_t imageBase,
                    const Section& symtab,const uint8_t* strings,uint32_t stringsSize,
                    uint32_t symbolIndex,uint32_t* address) {
     Symbol sym{};
@@ -151,7 +151,13 @@ bool resolveSymbol(const uint8_t* elf,uint32_t elfSize,const Section* sections,
     if(sym.shndx==SHN_ABS){*address=sym.value;return true;}
     if(sym.shndx>=sectionCount||(sections[sym.shndx].flags&SHF_ALLOC)==0||
        sym.value>sections[sym.shndx].size)return false;
-    *address=bases[sym.shndx]+sym.value;return true;
+    // Section bases are offsets within the allocated image, not addresses.
+    // Add the image base so relocations point at the module's actual memory.
+    if (bases[sym.shndx] > 0xFFFFFFFFu - imageBase ||
+        sym.value > 0xFFFFFFFFu - (imageBase + bases[sym.shndx]))
+        return false;
+    *address=imageBase+bases[sym.shndx]+sym.value;
+    return true;
 }
 void releaseImage(void* image) { if(image)Heap::kfree(image); }
 }
@@ -271,7 +277,9 @@ bool load(const char* path) {
                 if(type==R_386_NONE)continue;
                 if((type!=R_386_32&&type!=R_386_PC32&&type!=R_386_PLT32)||offset>target.size||4u>target.size-offset){ok=false;break;}
                 uint32_t symbol=0;
-                if(!resolveSymbol(elf,elfSize,sections,h.shnum,bases,symtab,strings,strsec.size,symIndex,&symbol)){ok=false;break;}
+                if(!resolveSymbol(elf,elfSize,sections,h.shnum,bases,
+                    reinterpret_cast<uint32_t>(out),symtab,strings,
+                    strsec.size,symIndex,&symbol)){ok=false;break;}
                 uint32_t place=reinterpret_cast<uint32_t>(out)+bases[relsec.info]+offset;
                 uint32_t* patch=reinterpret_cast<uint32_t*>(place);
                 uint32_t addend=*patch;
