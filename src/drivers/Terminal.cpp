@@ -9,6 +9,18 @@ namespace {
     int fontSize = 1;
     int scaleX = 1, scaleY = 1;
 
+    bool isInit = false;
+
+    bool setIsInit(int v) {
+        if (v == 0 || v == 1) {
+            isInit = static_cast<bool>(v);
+            return true;
+        } else {
+            return false;
+        }
+
+    }
+
     bool applyTextScale() {
         if (!isInit) { return false; }
         const int effectiveX = fontSize * scaleX;
@@ -127,17 +139,7 @@ namespace {
         putCharacter(static_cast<char>('0' + (number % 10)));
     }
 
-    bool isInit = false;
 
-    bool setIsInit(int v) {
-        if (v == 0 || v == 1) {
-            isInit = static_cast<bool>(v);
-            return true;
-        } else {
-            return false;
-        }
-
-    }
 }
 
 bool Terminal::initialize() {
@@ -178,7 +180,7 @@ bool Terminal::initialize() {
     k.dataintSetter = setIsInit;
     if (!ShawnOS::dreg.attach(k)) return false;
 
-    return true;
+    return setIsInit(1);
 }
 
 bool Terminal::setFontSize(int v) {
