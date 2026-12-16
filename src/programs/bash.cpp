@@ -1,5 +1,6 @@
 #include "bash.hpp"
 #include "klexec.hpp"
+#include "../api/kapi.hpp"
 #include "../drivers/__init__.hpp"
 #include "../libc/String.hpp"
 #include "../libc/Registry.hpp"
@@ -311,6 +312,10 @@ void commandHelp() {
     printLine("  kle load <file>  Load a Ring 0 kernel module");
     printLine("  kle unload <name> Stop and unload a module");
     printLine("  kle list         List loaded kernel modules");
+    printLine("  kle api drivers  List registered KAPI drivers");
+    printLine("  kle api info <name>  Show a driver interface");
+    printLine("  kle api test <name>  Validate a driver interface");
+    printLine("  kle api symbols  List KAPI module imports");
     printLine("  spm              Shawn's Package Manager");
     printLine("  exit             Return from the shell");
 }
@@ -654,7 +659,84 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
     } else if (command.equals("kle")) {
         String action;
         if (!readToken(cursor, action)) {
-            printLine("usage: kle <load|unload|list> ...");
+            printLine("usage: kle <load|unload|list|api> ...");
+        } else if (action.equals("api")) {
+            String apiAction;
+            if (!readToken(cursor, apiAction)) {
+                printLine("usage: kle api <drivers|list|info|test|symbols> ...");
+            } else if (apiAction.equals("drivers") || apiAction.equals("list")) {
+                const uint32_t total = KAPI::driverCount();
+                if (!total) printLine("KAPI: no drivers registered.");
+                for (uint32_t i = 0; i < total; ++i) {
+                    KAPI::DriverInfo info{};
+                    if (!KAPI::getDriverInfo(i, &info)) continue;
+                    Terminal::write(info.name);
+                    Terminal::write("  ABI=");
+                    Terminal::write(static_cast<int>(info.version));
+                    Terminal::write("  bytes=");
+                    Terminal::write(static_cast<int>(info.size));
+                    Terminal::write('\\n');
+                }
+            } else if (apiAction.equals("info") || apiAction.equals("test")) {
+                String driverName;
+                if (!readToken(cursor, driverName)) {
+                    printLine(apiAction.equals("info")
+                        ? "usage: kle api info <driver-name>"
+                        : "usage: kle api test <driver-name>");
+                    return;
+                }
+                KAPI::DriverInfo info{};
+                bool found = false;
+                for (uint32_t i = 0; i < KAPI::driverCount(); ++i) {
+                    KAPI::DriverInfo candidate{};
+                    if (KAPI::getDriverInfo(i, &candidate) &&
+                        driverName.equals(candidate.name)) {
+                        info = candidate;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    printLine("KAPI: driver not registered.");
+                    return;
+                }
+                void* interface = KAPI::getDriver(
+                    driverName.c_str(), KAPI::ABI_VERSION,
+                    sizeof(KAPI::DriverHeader));
+                if (apiAction.equals("info")) {
+                    Terminal::write("Driver: "); Terminal::write(info.name);
+                    Terminal::write("\\nABI version: "); Terminal::write(static_cast<int>(info.version));
+                    Terminal::write("\\nInterface size: "); Terminal::write(static_cast<int>(info.size));
+                    Terminal::write("\\nStatus: "); printLine(interface ? "available" : "incompatible");
+                } else {
+                    bool valid = interface != nullptr;
+                    if (driverName.equals("display") && valid) {
+                        auto* api = static_cast<KAPI::DisplayInterface*>(interface);
+                        valid = info.size >= sizeof(KAPI::DisplayInterface) &&
+                            api->clear && api->setPixel && api->fillRect;
+                    } else if (driverName.equals("keyboard") && valid) {
+                        auto* api = static_cast<KAPI::KeyboardInterface*>(interface);
+                        valid = info.size >= sizeof(KAPI::KeyboardInterface) &&
+                            api->available && api->readChar;
+                    } else if (driverName.equals("disk") && valid) {
+                        auto* api = static_cast<KAPI::DiskInterface*>(interface);
+                        valid = info.size >= sizeof(KAPI::DiskInterface) &&
+                            api->identify && api->readSector && api->writeSector;
+                    }
+                    printLine(valid ? "KAPI: interface validation passed."
+                                    : "KAPI: interface validation failed.");
+                }
+            } else if (apiAction.equals("symbols")) {
+                printLine("KAPI exports:");
+                printLine("  KAPI_GetDriver");
+                printLine("  KAPI_RegisterDriver");
+                printLine("  KAPI_UnregisterDriver");
+                printLine("  KAPI_GetDriverCount");
+                printLine("  KAPI_GetDriverInfo");
+                printLine("  KLE_Print");
+            } else {
+                printLine("usage: kle api <drivers|list|info|test|symbols> ...");
+            }
         } else if (action.equals("load")) {
             String requested;
             String path;
