@@ -1,6 +1,7 @@
 #include "drivers/__init__.hpp"
 #include "programs/bash.hpp"
 #include "programs/klexec.hpp"
+#include "api/kapi.hpp"
 #include "api/pmm.hpp"
 #include "memory/vmm.hpp"
 #include "memory/heap.hpp"
@@ -76,6 +77,11 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     }
 
     Terminal::write("Kernel heap initialized.\n");
+    if (!KAPI::initialize()) {
+        Terminal::write("ERROR: KAPI driver registry initialization failed.\n");
+        haltKernel();
+    }
+    Terminal::write("KAPI initialized; built-in display, keyboard, and disk interfaces registered.\n");
     Terminal::write("Initializing VFS, DevFS, and EtcFS...\n");
     if (!VFS::initialize()) {
         Terminal::write("ERROR: VFS initialization failed.\n");
