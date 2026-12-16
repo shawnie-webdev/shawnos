@@ -3,6 +3,7 @@
 #include "../filesystem/Filesystem.hpp"
 #include "../memory/heap.hpp"
 #include "../drivers/Terminal.hpp"
+#include "../api/kapi.hpp"
 
 namespace {
 constexpr uint32_t KLE_HEADER_SIZE = 42u;
@@ -161,7 +162,12 @@ bool initialize() {
     for(uint32_t i=0;i<MAX_MODULES;++i)modules[i]=Record{};
     for(uint32_t i=0;i<64;++i)exportedSymbols[i]=ExportedSymbol{};
     initialized=true;
-    return registerSymbol("KLE_Print",reinterpret_cast<uint32_t>(&KLE_Print));
+    return registerSymbol("KLE_Print",reinterpret_cast<uint32_t>(&KLE_Print)) &&
+           registerSymbol("KAPI_GetDriver",reinterpret_cast<uint32_t>(&KAPI_GetDriver)) &&
+           registerSymbol("KAPI_RegisterDriver",reinterpret_cast<uint32_t>(&KAPI_RegisterDriver)) &&
+           registerSymbol("KAPI_UnregisterDriver",reinterpret_cast<uint32_t>(&KAPI_UnregisterDriver)) &&
+           registerSymbol("KAPI_GetDriverCount",reinterpret_cast<uint32_t>(&KAPI_GetDriverCount)) &&
+           registerSymbol("KAPI_GetDriverInfo",reinterpret_cast<uint32_t>(&KAPI_GetDriverInfo));
 }
 bool registerSymbol(const char* name,uint32_t address) {
     if(!initialized||!name||!name[0]||!address)return false;
