@@ -1,6 +1,7 @@
 #include "drivers/__init__.hpp"
 #include "programs/bash.hpp"
 #include "programs/klexec.hpp"
+#include "api/kapi.hpp"
 #include "api/pmm.hpp"
 #include "memory/vmm.hpp"
 #include "memory/heap.hpp"
