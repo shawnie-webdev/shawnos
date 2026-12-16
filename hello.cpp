@@ -12,8 +12,6 @@ extern "C" bool KLE_Entry() {
 
     if (!display)
         return false;
-
-    display->clear(0x00102030);
     return true;
 }
 

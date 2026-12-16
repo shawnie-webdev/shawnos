@@ -11,6 +11,7 @@ int fontSize = 1;
 int scaleX = 1, scaleY = 1;
 
 bool applyTextScale() {
+    if (!isInit) { return; }
     const int effectiveX = fontSize * scaleX;
     const int effectiveY = fontSize * scaleY;
     if (effectiveX < 1 || effectiveX > 4 ||
@@ -30,6 +31,7 @@ bool setForegroundColorKey(int v) { return Terminal::setForegroundColor(v); }
 bool setBackgroundColorKey(int v) { return Terminal::setBackgroundColor(v); }
 
 void scrollIfNeeded() {
+    if (!isInit) { return; }
     const uint32_t lineCount = Display::getRows();
     if (lineCount == 0)
         return;
@@ -41,6 +43,7 @@ void scrollIfNeeded() {
 }
 
 void drawAtCursor(char character) {
+    if (!isInit) { return; }
     Display::drawCharacter(cursorColumn, cursorRow, character,
                            Terminal::TERMINAL_FOREGROUND,
                            Terminal::TERMINAL_BACKGROUND);
@@ -53,6 +56,7 @@ void drawCursor() {
 void putCharacter(char character) {
     if (!Display::isInitialized())
         return;
+    if (!isInit) { return; }
 
     const uint32_t columnCount = Display::getColumns();
     if (columnCount == 0 || Display::getRows() == 0)
@@ -123,7 +127,17 @@ void writeUnsigned(uint32_t number) {
         writeUnsigned(number / 10);
     putCharacter(static_cast<char>('0' + (number % 10)));
 }
+
+bool isInit = false;
+
+bool setIsInit(int v) {
+    if (v == 0 || v == 1) {
+        isInit = static_cast<bool>(v);
+    }
+
 }
+
+
 
 bool Terminal::initialize() {
     if (!Display::isInitialized())
@@ -149,21 +163,28 @@ bool Terminal::initialize() {
     if (!ShawnOS::dreg.attach(k)) return false;
 
     k.key = "terminal/foreground";
-    k.dataint = static_cast<int>(TERMINAL_FOREGROUND.toRGB());
+    k.dataint = static_cast<int>(Terminal::TERMINAL_FOREGROUND.toRGB());
     k.dataintSetter = setForegroundColorKey;
     if (!ShawnOS::dreg.attach(k)) return false;
 
     k.key = "terminal/background";
-    k.dataint = static_cast<int>(TERMINAL_BACKGROUND.toRGB());
+    k.dataint = static_cast<int>(Terminal::TERMINAL_BACKGROUND.toRGB());
     k.dataintSetter = setBackgroundColorKey;
+    if (!ShawnOS::dreg.attach(k)) return false;
+
+    k.key = "terminal/init";
+    k.dataint = static_cast<int>(isInit);
+    k.dataintSetter = setIsInit;
     if (!ShawnOS::dreg.attach(k)) return false;
 
     return true;
 }
 
 bool Terminal::setFontSize(int v) {
-    if (v < 1 || v > 4)
+    if (!isInit) { return false; }
+    if (v < 1 || v > 4) {
         return false;
+    }
     const int previous = fontSize;
     fontSize = v;
     if (!applyTextScale()) {
@@ -215,7 +236,8 @@ bool Terminal::setBackgroundColor(int rgb) {
 
 void Terminal::panicScreen() {
     if (!Display::isInitialized())
-        return;
+        Display::initialize();
+        // force init
 
     // Classic blue-screen palette: white text on deep blue.
     TERMINAL_FOREGROUND = Color3(0xFFFFFFu);
