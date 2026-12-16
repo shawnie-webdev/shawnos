@@ -675,7 +675,7 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
                     Terminal::write(static_cast<int>(info.version));
                     Terminal::write("  bytes=");
                     Terminal::write(static_cast<int>(info.size));
-                    Terminal::write('\\n');
+                    Terminal::write('\n');
                 }
             } else if (apiAction.equals("info") || apiAction.equals("test")) {
                 String driverName;
@@ -705,9 +705,9 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
                     sizeof(KAPI::DriverHeader));
                 if (apiAction.equals("info")) {
                     Terminal::write("Driver: "); Terminal::write(info.name);
-                    Terminal::write("\\nABI version: "); Terminal::write(static_cast<int>(info.version));
-                    Terminal::write("\\nInterface size: "); Terminal::write(static_cast<int>(info.size));
-                    Terminal::write("\\nStatus: "); printLine(interface ? "available" : "incompatible");
+                    Terminal::write("\nABI version: "); Terminal::write(static_cast<int>(info.version));
+                    Terminal::write("\nInterface size: "); Terminal::write(static_cast<int>(info.size));
+                    Terminal::write("\nStatus: "); printLine(interface ? "available" : "incompatible");
                 } else {
                     bool valid = interface != nullptr;
                     if (driverName.equals("display") && valid) {
@@ -771,7 +771,7 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
             }
             if (!any) printLine("KLE: no modules loaded.");
         } else {
-            printLine("usage: kle <load|unload|list> ...");
+            printLine("usage: kle <load|unload|list|api> ...");
         }
     } else if (command.equals("echo")) {
         commandEcho(cursor);
