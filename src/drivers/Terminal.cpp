@@ -175,12 +175,17 @@ bool Terminal::initialize() {
     k.dataintSetter = setBackgroundColorKey;
     if (!ShawnOS::dreg.attach(k)) return false;
 
+    if (!setIsInit(1))
+        return false;
+
     k.key = "terminal/init";
     k.dataint = static_cast<int>(isInit);
     k.dataintSetter = setIsInit;
-    if (!ShawnOS::dreg.attach(k)) return false;
 
-    return setIsInit(1);
+    if (!ShawnOS::dreg.attach(k))
+        return false;
+
+    return true;
 }
 
 bool Terminal::setFontSize(int v) {

@@ -795,6 +795,9 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
 }
 
 extern "C" void bash_entry() {
+    ShawnOS::dreg.updateInt("terminal/init", 1);
+    // initialize terminal
+
     printLine("ShawnOS shell");
     printLine("Type 'help' for available commands.");
 
