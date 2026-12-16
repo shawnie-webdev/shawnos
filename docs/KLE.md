@@ -65,3 +65,45 @@ Place the `.KLE` file on the mounted FAT32 volume, then use:
   TLS, exception metadata, and dynamic linking are unsupported.
 - Unloading is safe only when a module has stopped all callbacks/interrupt
   handlers and released external registrations in `KLE_Shutdown`.
+
+## Kernel API (KAPI)
+
+KAPI is initialized by the kernel and registers the built-in `display`,
+`keyboard`, and `disk` driver interfaces. Every interface starts with a
+`KAPI::DriverHeader` containing an ABI version and the interface structure
+size. Modules should request the minimum version and size they require.
+
+Include `src/api/kapi.hpp` while building a module. For example:
+
+```cpp
+#include "api/kapi.hpp"
+
+extern "C" bool KLE_Entry() {
+    auto* display = static_cast<KAPI::DisplayInterface*>(
+        KAPI_GetDriver("display", KAPI::ABI_VERSION,
+                       sizeof(KAPI::DisplayInterface)));
+    if (!display || !display->clear)
+        return false;
+
+    display->clear(0x00102030); // packed 0xRRGGBB
+    return true;
+}
+```
+
+The module must be compiled with the ShawnOS source root on its include path
+(e.g. add `-I/path/to/shawnos`). KAPI functions are resolved by the KLE
+relocation loader at module load time; this is runtime symbol linking, not
+runtime C++ preprocessing.
+
+Available shell inspection commands:
+
+- `kle api drivers` (or `kle api list`)
+- `kle api info display`
+- `kle api test display`
+- `kle api symbols`
+
+A module that registers its own interface must call
+`KAPI_UnregisterDriver(name)` from `KLE_Shutdown` before its interface
+memory is released. KAPI does not yet track module ownership or automatically
+remove module-registered interfaces. A stale interface pointer after unload
+would be unsafe.
