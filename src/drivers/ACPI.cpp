@@ -214,9 +214,15 @@ namespace {
     void haltForever() {
         for (;;) asm volatile ("cli; hlt");
     }
+
+
+    bool isBoolish(int v) { return (v == 0 || v == 1); }
 }
 
 int isAvailableINT();
+
+
+using namespace ShawnOS;
 
 bool initialize() {
     ready = false;
@@ -264,6 +270,17 @@ bool initialize() {
 
     ready = findS5(dsdt);
 
+    // init registry main
+
+    Key k{};
+    k.type = KeyType::RWKey;
+    k.valueType = RegistryValueType::IntegerSetter;
+
+    k.key = "acpi/ison";
+    k.dataint = 1;
+    k.dataintSetter = isBoolish;
+    if (!dreg.attach(k)) return false;
+
     return ready;
 }
 
@@ -294,6 +311,8 @@ bool shutdown() {
     }
 
     // If firmware did not power off, leave the CPU safely halted.
+    dreg.updateInt("acpi/ison", 0);
+
     haltForever();
     return true;
 }
@@ -319,6 +338,8 @@ bool reboot() {
         asm volatile ("pause");
     if (!(inb(0x64) & 0x02))
         outb(0x64, 0xFE);
+
+    dreg.updateInt("acpi/ison", 0);
 
     haltForever();
     return true;

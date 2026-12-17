@@ -133,8 +133,6 @@ extern "C" [[noreturn]] void exception_handler(const ExceptionFrame* frame) {
     Terminal::write("ShawnOS has been halted.\n");
     Terminal::write("============================================================\n");
 
-    ShawnOS::dreg.updateInt("kernel/recovery", 1);
-
     haltForever();
 }
 

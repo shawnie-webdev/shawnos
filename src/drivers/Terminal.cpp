@@ -243,10 +243,6 @@ bool Terminal::setBackgroundColor(int rgb) {
 }
 
 void Terminal::panicScreen() {
-    if (!Display::isInitialized())
-        Display::initialize();
-        // force init
-
     // Classic blue-screen palette: white text on deep blue.
     TERMINAL_FOREGROUND = Color3(0xFFFFFFu);
     TERMINAL_BACKGROUND = Color3(0x0000AAu);

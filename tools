@@ -119,7 +119,12 @@ run_qemu() {
     fi
 
     echo "[RUN] Starting ShawnOS..."
-    qemu_args=(-cdrom build/shawnos.iso -m 128M -boot d)
+    qemu_args=(
+        -machine pc,acpi=on
+        -cdrom build/shawnos.iso
+        -m 128M
+        -boot d
+    )
 
     # Optional primary-master IDE disk for ATA-PIO / FAT32 testing.
     if [ -f shawnos-disk.img ]; then

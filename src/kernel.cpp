@@ -14,32 +14,10 @@
 #include <stdint.h>
 
 namespace {
-[[noreturn]] void haltKernel() {
-    for (;;)
-        asm volatile("cli; hlt");
-}
-
-bool isBoolish(int v) { return (v == 0 || v == 1); }
-
-bool setRecoveryMode(int v) {
-    return isBoolish(v);
-};
-
-bool loadKernelRegs() {
-    ShawnOS::Key k{};
-    k.type = ShawnOS::KeyType::RWKey;
-    k.valueType = ShawnOS::RegistryValueType::IntegerSetter;
-
-    k.key = "kernel/recovery";
-    k.dataint = 0;
-    k.dataintSetter = setRecoveryMode;
-    // recovery mode reads directly from registry
-    // and not from a local variable
-
-    if (!ShawnOS::dreg.attach(k)) return false;
-
-    return true;
-}
+    [[noreturn]] void haltKernel() {
+        for (;;)
+            asm volatile("cli; hlt");
+    }
 }
 
 extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
@@ -147,14 +125,6 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: could not create /etc on root partition.\n");
         haltKernel();
     }
-
-    Terminal::write("Setting up kernel registry");
-    if (loadKernelRegs()) {
-        Terminal::write("Kernel registry has been loaded successfully.\n");
-    } else {
-        Terminal::write("WARNING: kernel registry has not been loaded.\n");
-    }
-
     Terminal::write("Loading registry configuration from /etc/registry.cfg...\n");
     if (!ShawnOS::dreg.load()) {
         Terminal::write("WARNING: registry configuration could not be loaded.\n");
@@ -167,7 +137,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
     }
     int recovMode;
-    if (ShawnOS::dreg.getInt("kernel/recovery", &recovMode) ) {
+    if (ShawnOS::dreg.getInt("acpi/ison", &recovMode) ) {
         if (recovMode == 1) {
             Terminal::write("System in RECOVERY MODE!\n");
         }
