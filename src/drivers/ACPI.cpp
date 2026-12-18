@@ -310,9 +310,7 @@ bool shutdown() {
         outw(pm1bControl, b);
     }
 
-    // If firmware did not power off, leave the CPU safely halted.
-    dreg.updateInt("acpi/ison", 0);
-
+    // Do not access the registry or filesystem after disabling interrupts.
     haltForever();
     return true;
 }
@@ -339,8 +337,7 @@ bool reboot() {
     if (!(inb(0x64) & 0x02))
         outb(0x64, 0xFE);
 
-    dreg.updateInt("acpi/ison", 0);
-
+    // Do not access the registry or filesystem from the reset path.
     haltForever();
     return true;
 }
