@@ -1,7 +1,10 @@
 #include "Terminal.hpp"
 #include "Display.hpp"
 #include "../libc/Registry.hpp"
+#include "../libc/String.hpp"
 #include <stdint.h>
+
+using namespace ShawnOS;
 
 namespace {
     uint32_t cursorColumn = 0;
@@ -139,7 +142,22 @@ namespace {
         putCharacter(static_cast<char>('0' + (number % 10)));
     }
 
+    StringList getANSIcode(const char* ctext) {
+        String text;
+        text.append(ctext);
 
+        return text.replace("\0x33[", "")
+                .split("m");
+
+        // WARN: .split returns a StringList!!
+    }
+
+    void processANSI(String text) {
+        if (text.startsWith("A")) {
+            // Cursor UP
+            Terminal::setCursor(cursorColumn, cursorRow + );
+        }
+    }
 }
 
 bool Terminal::initialize() {
@@ -253,11 +271,28 @@ void Terminal::write(char character) {
     putCharacter(character);
 }
 
-void Terminal::write(const char* text) {
-    if (!text)
+void Terminal::write(const char* ctext, bool useANSI = false) {
+    String text;
+    text.append(ctext);
+
+    if (!ctext)
         return;
-    while (*text)
-        putCharacter(*text++);
+    if (!useANSI || text.startsWith("\033[")) {
+        while (*ctext)
+            putCharacter(*ctext++);
+    } else {
+        // get the code
+        StringList codes = text.split("\033[");
+
+        for (uint32_t i = 0; i < codes.size(); i++) {
+            StringList data = getANSIcode(codes[i].c_str());
+
+            processANSI(data[0]);
+            if (data[1]) {
+                Terminal::write(data[1]);
+            }
+        }
+    }
 }
 
 void Terminal::write(int number) {

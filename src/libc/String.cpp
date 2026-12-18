@@ -1,5 +1,7 @@
 #include "String.hpp"
 
+#include <cstdint>
+
 namespace ShawnOS {
 namespace {
 bool isSpace(char c) {
@@ -268,6 +270,28 @@ String String::replace(const char* oldText, const char* newText) const {
     return result;
 }
 
+int String::toInt() {
+    int result = 0;
+
+    for (uint8_t i = 0; i < length_; ++i) {
+        switch (data_[i]) {
+            case '0' : break;
+            case '1' : result = (result + 1) * (i+1); break;
+            case '2' : result = (result + 2) * (i+1); break;
+            case '3' : result = (result + 3) * (i+1); break;
+            case '4' : result = (result + 4) * (i+1); break;
+            case '5' : result = (result + 5) * (i+1); break;
+            case '6' : result = (result + 6) * (i+1); break;
+            case '7' : result = (result + 7) * (i+1); break;
+            case '8' : result = (result + 8) * (i+1); break;
+            case '9' : result = (result + 9) * (i+1); break;
+            default : return 0;
+
+        }
+    }
+    return result;
+}
+
 StringList String::split(const char* separator) const {
     StringList result;
     const unsigned int separatorLength = textLength(separator);
@@ -347,3 +371,4 @@ String& StringList::operator[](unsigned int index) {
 }
 
 }
+

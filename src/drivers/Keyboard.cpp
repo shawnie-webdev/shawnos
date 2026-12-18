@@ -35,6 +35,7 @@ uint8_t Drivers::Keyboard::readScancode() {
 namespace {
     bool shiftPressed = false;
     bool capsLock = false;
+    bool extended = false;
 
     char decodeScancode(uint8_t code) {
         bool upper = shiftPressed ^ capsLock;
@@ -133,4 +134,37 @@ char Drivers::Keyboard::readCleanKbInput() {
         return 0;
 
     return decodeScancode(code);
+}
+
+enum class SpecialKey {
+    ARROW_UP,
+    ARROW_DOWN,
+    ARROW_LEFT,
+    ARROW_RIGHT,
+    CAPS_LOCK,
+    SHIFT_LEFT,
+    SHIFT_RIGHT,
+    NONE,
+};
+
+SpecialKey Drivers::Keyboard::readArrowInput() {
+    if (!available()) {
+        return SpecialKey::NONE;
+    }
+
+    const uint8_t raw = readScancode();
+    if (raw == 0xE0 || raw == 0xE1) {
+        extended = true;
+        return SpecialKey::NONE;
+    }
+
+    if (!extended) return SpecialKey::NONE;
+    extended = false;
+    switch (raw) {
+        case 0x48: return SpecialKey::ARROW_UP;
+        case 0x50: return SpecialKey::ARROW_DOWN;
+        case 0x4B: return SpecialKey::ARROW_LEFT;
+        case 0x4D: return SpecialKey::ARROW_RIGHT;
+        default: return SpecialKey::NONE;
+    }
 }

@@ -19,7 +19,7 @@ public:
     // display. This deliberately does not modify the user's saved registry.
     static void panicScreen();
 
-    static void write(const char* text);
+    static void write(const char* text, bool useANSI = false);
     static void write(char character);
     static void write(int number);
 
