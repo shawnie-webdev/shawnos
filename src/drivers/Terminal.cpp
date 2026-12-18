@@ -142,54 +142,198 @@ namespace {
         putCharacter(static_cast<char>('0' + (number % 10)));
     }
 
-    StringList getANSIcode(const char* ctext) {
-        String text;
-        text.append(ctext);
+    const Color3 DEFAULT_FOREGROUND(190, 235, 195);
+    const Color3 DEFAULT_BACKGROUND(8, 12, 10);
 
-        return text.replace("\0x33[", "")
-                .split("m");
-
-        // WARN: .split returns a StringList!!
+    Color3 ansiColor(int index) {
+        switch (index) {
+            case 0: return Color3(0x000000u);
+            case 1: return Color3(0xAA0000u);
+            case 2: return Color3(0x00AA00u);
+            case 3: return Color3(0xAA5500u);
+            case 4: return Color3(0x0000AAu);
+            case 5: return Color3(0xAA00AAu);
+            case 6: return Color3(0x00AAAAu);
+            case 7: return Color3(0xAAAAAAu);
+            case 8: return Color3(0x555555u);
+            case 9: return Color3(0xFF5555u);
+            case 10: return Color3(0x55FF55u);
+            case 11: return Color3(0xFFFF55u);
+            case 12: return Color3(0x5555FFu);
+            case 13: return Color3(0xFF55FFu);
+            case 14: return Color3(0x55FFFFu);
+            default: return Color3(0xFFFFFFu);
+        }
     }
 
-    void processANSI(String text) {
-        if (text.endsWith("A")) {
-            // Cursor UP
-            Terminal::setCursor(cursorColumn,
-                cursorRow + text.replace("A", "").toInt()
-                );
-        }
-        if (text.endsWith("B")) {
-            // Cursor UP
-            Terminal::setCursor(cursorColumn,
-                cursorRow - text.replace("B", "").toInt()
-                );
-        }
-        if (text.endsWith("C")) {
-            // Cursor UP
-            Terminal::setCursor(cursorColumn + text.replace("C", "").toInt(),
-                cursorRow
-                );
-        }
-        if (text.endsWith("D")) {
-            // Cursor UP
-            Terminal::setCursor(cursorColumn - text.replace("D", "").toInt(),
-                cursorRow
-                );
-        }
+    void eraseCell(uint32_t x, uint32_t y) {
+        Display::drawCharacter(x, y, ' ', Terminal::TERMINAL_FOREGROUND,
+                               Terminal::TERMINAL_BACKGROUND);
+    }
 
-        switch (text.c_str()) {
-            case "0J":
-                for (uint32_t i = cursorRow; i < Display::getRows(); ++i) {
-                    Terminal::write(' ');
-                }
+    void eraseDisplay(int mode) {
+        const uint32_t columns = Display::getColumns();
+        const uint32_t rows = Display::getRows();
+        if (!columns || !rows)
+            return;
+
+        for (uint32_t y = 0; y < rows; ++y) {
+            for (uint32_t x = 0; x < columns; ++x) {
+                const bool beforeCursor = y < cursorRow ||
+                    (y == cursorRow && x < cursorColumn);
+                const bool afterCursor = y > cursorRow ||
+                    (y == cursorRow && x >= cursorColumn);
+
+                if (mode == 2 || (mode == 0 && afterCursor) ||
+                    (mode == 1 && beforeCursor))
+                    eraseCell(x, y);
+            }
+        }
+        drawCursor();
+    }
+
+    void eraseLine(int mode) {
+        const uint32_t columns = Display::getColumns();
+        if (!columns)
+            return;
+
+        for (uint32_t x = 0; x < columns; ++x) {
+            if (mode == 2 || (mode == 0 && x >= cursorColumn) ||
+                (mode == 1 && x <= cursorColumn))
+                eraseCell(x, cursorRow);
+        }
+        drawCursor();
+    }
+
+    int parameterOr(const int* params, unsigned int count,
+                    unsigned int index, int fallback) {
+        if (index >= count || params[index] == 0)
+            return fallback;
+        return params[index];
+    }
+
+    void processSGR(const int* params, unsigned int count) {
+        for (unsigned int i = 0; i < count; ++i) {
+            const int code = params[i];
+
+            if (code == 0) {
+                Terminal::TERMINAL_FOREGROUND = DEFAULT_FOREGROUND;
+                Terminal::TERMINAL_BACKGROUND = DEFAULT_BACKGROUND;
+            } else if (code == 39) {
+                Terminal::TERMINAL_FOREGROUND = DEFAULT_FOREGROUND;
+            } else if (code == 49) {
+                Terminal::TERMINAL_BACKGROUND = DEFAULT_BACKGROUND;
+            } else if (code >= 30 && code <= 37) {
+                Terminal::TERMINAL_FOREGROUND = ansiColor(code - 30);
+            } else if (code >= 90 && code <= 97) {
+                Terminal::TERMINAL_FOREGROUND = ansiColor(code - 90 + 8);
+            } else if (code >= 40 && code <= 47) {
+                Terminal::TERMINAL_BACKGROUND = ansiColor(code - 40);
+            } else if (code >= 100 && code <= 107) {
+                Terminal::TERMINAL_BACKGROUND = ansiColor(code - 100 + 8);
+            }
+            // Unsupported SGR attributes are safely ignored.
+        }
+    }
+
+    void processCSI(const int* params, unsigned int count, char command) {
+        const uint32_t columns = Display::getColumns();
+        const uint32_t rows = Display::getRows();
+        if (!columns || !rows)
+            return;
+
+        const int amount = parameterOr(params, count, 0, 1);
+        switch (command) {
+            case 'A': {
+                const uint32_t distance = static_cast<uint32_t>(amount);
+                const uint32_t row = distance > cursorRow ? 0 : cursorRow - distance;
+                Terminal::setCursor(static_cast<int>(cursorColumn), static_cast<int>(row));
                 break;
-            case "1J":
-                for (uint32_t i = cursorRow; i > 0 --i) {
-                    Terminal::write(' ');
-                }
+            }
+            case 'B': {
+                const uint32_t distance = static_cast<uint32_t>(amount);
+                const uint32_t last = rows - 1;
+                const uint32_t row = distance > last - cursorRow
+                    ? last : cursorRow + distance;
+                Terminal::setCursor(static_cast<int>(cursorColumn), static_cast<int>(row));
+                break;
+            }
+            case 'C': {
+                const uint32_t distance = static_cast<uint32_t>(amount);
+                const uint32_t last = columns - 1;
+                const uint32_t column = distance > last - cursorColumn
+                    ? last : cursorColumn + distance;
+                Terminal::setCursor(static_cast<int>(column), static_cast<int>(cursorRow));
+                break;
+            }
+            case 'D': {
+                const uint32_t distance = static_cast<uint32_t>(amount);
+                const uint32_t column = distance > cursorColumn
+                    ? 0 : cursorColumn - distance;
+                Terminal::setCursor(static_cast<int>(column), static_cast<int>(cursorRow));
+                break;
+            }
+            case 'H':
+            case 'f': {
+                const int row = parameterOr(params, count, 0, 1);
+                const int column = parameterOr(params, count, 1, 1);
+                Terminal::setCursor(column - 1, row - 1);
+                break;
+            }
+            case 'G': {
+                const int column = parameterOr(params, count, 0, 1);
+                Terminal::setCursor(column - 1, static_cast<int>(cursorRow));
+                break;
+            }
+            case 'd': {
+                const int row = parameterOr(params, count, 0, 1);
+                Terminal::setCursor(static_cast<int>(cursorColumn), row - 1);
+                break;
+            }
+            case 'J':
+                eraseDisplay(count ? params[0] : 0);
+                break;
+            case 'K':
+                eraseLine(count ? params[0] : 0);
+                break;
+            case 'm':
+                processSGR(params, count);
+                break;
+            default:
                 break;
         }
+    }
+
+    const char* parseCSI(const char* input) {
+        int params[8] = {};
+        unsigned int count = 1;
+        bool valid = true;
+        const char* p = input;
+
+        while (*p) {
+            const unsigned char ch = static_cast<unsigned char>(*p);
+
+            if (ch >= '0' && ch <= '9') {
+                const int digit = ch - '0';
+                if (params[count - 1] > 99999)
+                    valid = false;
+                else
+                    params[count - 1] = params[count - 1] * 10 + digit;
+            } else if (ch == ';') {
+                if (count >= 8)
+                    valid = false;
+                else
+                    ++count;
+            } else if (ch >= 0x40 && ch <= 0x7E) {
+                if (valid)
+                    processCSI(params, count, static_cast<char>(ch));
+                return p + 1;
+            } else {
+                valid = false;
+            }
+            ++p;
+        }
+        return p;
     }
 }
 
@@ -281,7 +425,6 @@ bool Terminal::setForegroundColor(int rgb) {
     if (rgb < 0 || static_cast<uint32_t>(rgb) > 0xFFFFFFu)
         return false;
     TERMINAL_FOREGROUND = Color3(static_cast<uint32_t>(rgb));
-    clear();
     return true;
 }
 
@@ -304,27 +447,23 @@ void Terminal::write(char character) {
     putCharacter(character);
 }
 
-void Terminal::write(const char* ctext, bool useANSI = false) {
-    String text;
-    text.append(ctext);
-
+void Terminal::write(const char* ctext, bool useANSI) {
     if (!ctext)
         return;
-    if (!useANSI || text.startsWith("\033[")) {
-        while (*ctext)
-            putCharacter(*ctext++);
-    } else {
-        // get the code
-        StringList codes = text.split("\033[");
 
-        for (uint32_t i = 0; i < codes.size(); i++) {
-            StringList data = getANSIcode(codes[i].c_str());
-
-            processANSI(data[0]);
-            if (data[1]) {
-                Terminal::write(data[1]);
+    const char* p = ctext;
+    while (*p) {
+        if (useANSI && static_cast<uint8_t>(*p) == 0x1B) {
+            ++p;
+            if (*p == '[') {
+                ++p;
+                p = parseCSI(p);
             }
+            // Unsupported ESC sequences are consumed, not rendered as glyphs.
+            continue;
         }
+
+        putCharacter(*p++);
     }
 }
 
