@@ -270,27 +270,41 @@ String String::replace(const char* oldText, const char* newText) const {
     return result;
 }
 
-int String::toInt() {
-    int result = 0;
+int String::toInt() const {
+    if (length_ == 0)
+        return 0;
 
-    for (uint16_t i = 0; i < length_; ++i) {
-        switch (data_[i]) {
-            case '-' : result = -result; break;
-            case '0' : break;
-            case '1' : result = (result + 1) * (i+1); break;
-            case '2' : result = (result + 2) * (i+1); break;
-            case '3' : result = (result + 3) * (i+1); break;
-            case '4' : result = (result + 4) * (i+1); break;
-            case '5' : result = (result + 5) * (i+1); break;
-            case '6' : result = (result + 6) * (i+1); break;
-            case '7' : result = (result + 7) * (i+1); break;
-            case '8' : result = (result + 8) * (i+1); break;
-            case '9' : result = (result + 9) * (i+1); break;
-            default : return 0;
-
-        }
+    bool negative = false;
+    unsigned int i = 0;
+    if (data_[i] == '-' || data_[i] == '+') {
+        negative = data_[i] == '-';
+        ++i;
     }
-    return result;
+    if (i == length_)
+        return 0;
+
+    // Accumulate as unsigned so INT_MIN can be represented safely.
+    uint32_t value = 0;
+    const uint32_t limit = negative ? 2147483648u : 2147483647u;
+
+    for (; i < length_; ++i) {
+        const char c = data_[i];
+        if (c < '0' || c > '9')
+            return 0;
+
+        const uint32_t digit = static_cast<uint32_t>(c - '0');
+        if (value > (limit - digit) / 10u)
+            return 0;
+
+        value = value * 10u + digit;
+    }
+
+    if (negative) {
+        if (value == 2147483648u)
+            return (-2147483647 - 1);
+        return -static_cast<int>(value);
+    }
+    return static_cast<int>(value);
 }
 
 StringList String::split(const char* separator) const {
