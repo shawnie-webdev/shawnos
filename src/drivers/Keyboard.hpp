@@ -1,7 +1,19 @@
 #pragma once
 #include <stdint.h>
 
-enum class SpecialKey;
+enum class KeyEventType : uint8_t {
+    None,
+    Character,
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight
+};
+
+struct KeyEvent {
+    KeyEventType type;
+    char character;
+};
 
 namespace Drivers {
     class Keyboard {
@@ -10,6 +22,6 @@ namespace Drivers {
         static bool available();
         static uint8_t readScancode();
         static char readCleanKbInput();
-        static SpecialKey readArrowInput();
+        static KeyEvent readEvent();
     };
 }
