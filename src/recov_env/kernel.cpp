@@ -4,7 +4,7 @@
 #include "./filesystem/FAT32.hpp"
 #include "./libc/Registry.hpp"
 #include "GlobalRegistry.hpp"
-#include "./boot/Multiboot2.hpp"
+#include "../boot/Multiboot2.hpp"
 #include <stdint.h>
 
 namespace {
