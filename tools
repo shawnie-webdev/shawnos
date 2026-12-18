@@ -51,7 +51,7 @@ link_kernel() {
             -c "$file" -o "$obj"
 
         objects+=("$obj")
-    done < <(find src/regular_session src/boot -type f -name "*.c" -print0 | sort -z)
+    done < <(find src/regular_session -type f -name "*.c" -print0 | sort -z)
 
     # Compile C++ sources. Hosted C++ features and SIMD are disabled for the kernel.
     while IFS= read -r -d '' file; do
@@ -76,7 +76,7 @@ link_kernel() {
             -c "$file" -o "$obj"
 
         objects+=("$obj")
-    done < <(find src/regular_session src/boot -type f -name "*.cpp" -print0 | sort -z)
+    done < <(find src/regular_session -type f -name "*.cpp" -print0 | sort -z)
 
     if [ "${#objects[@]}" -eq 0 ]; then
         echo "[ERROR] No .asm, .c, or .cpp source files found under src/."
@@ -147,16 +147,7 @@ link_recovery() {
         objects+=("$obj")
     done < <(find src/recov_env -type f -name "*.cpp" -print0 | sort -z)
 
-    # Multiboot parsing is shared source, compiled separately against recovery headers.
-    echo "[RECOV-CXX] src/boot/Multiboot2.cpp"
-    g++ -m32 -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
-        -fno-tree-vectorize -fno-tree-slp-vectorize -std=gnu++17 \
-        -ffreestanding -fno-pie -fno-pic -fno-exceptions -fno-rtti \
-        -fno-stack-protector -fno-use-cxa-atexit -fno-threadsafe-statics \
-        -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-        -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
-        -c src/boot/Multiboot2.cpp -o compile/recovery/Multiboot2.o
-    objects+=("compile/recovery/Multiboot2.o")
+    # Recovery uses its own Multiboot2 implementation; do not link regular-session paging code.
 
     if [ "${#objects[@]}" -eq 0 ]; then
         echo "[ERROR] No recovery sources found."
