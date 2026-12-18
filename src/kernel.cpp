@@ -135,7 +135,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     cleanShutdownKey.dataint = 1;
     cleanShutdownKey.dataintSetter = validCleanShutdownValue;
     if (!ShawnOS::dreg.attach(cleanShutdownKey)) {
-        Terminal::write("ERROR: could not register clean-shutdown status.\\n");
+        Terminal::write("ERROR: could not register clean-shutdown status.\n");
         haltKernel();
     }
     Terminal::write("Loading registry configuration from /etc/registry.cfg...\n");
@@ -154,10 +154,10 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         previousCleanShutdown = 1;
 
     if (previousCleanShutdown == 0)
-        Terminal::write("Previous session ended unexpectedly; recovery mode recommended.\\n");
+        Terminal::write("Previous session ended unexpectedly; recovery mode recommended.\n");
 
     if (!ShawnOS::dreg.updateInt("kernel/clean-shutdown", 0))
-        Terminal::write("WARNING: could not persist unclean-session marker.\\n");
+        Terminal::write("WARNING: could not persist unclean-session marker.\n");
 
     Terminal::write("KLE kernel module manager initialized.\n");
     Terminal::write("ShawnOS CLI starting...\n");
