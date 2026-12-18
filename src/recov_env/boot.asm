@@ -60,7 +60,7 @@ _start:
     ; cdecl: push arguments right-to-left.
     push dword [boot_info]
     push dword [boot_magic]
-    call recovery_enter
+    call kernel_entry
 
 .halt:
     cli
