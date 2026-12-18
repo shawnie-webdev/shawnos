@@ -19,7 +19,8 @@ public:
     // display. This deliberately does not modify the user's saved registry.
     static void panicScreen();
 
-    static void write(const char* text, bool useANSI = false);
+    // ANSI CSI sequences are interpreted by default; pass false for raw text.
+    static void write(const char* text, bool useANSI = true);
     static void write(char character);
     static void write(int number);
 
