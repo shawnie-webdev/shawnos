@@ -28,7 +28,7 @@ link_kernel() {
         echo "[ASM] $file"
         nasm -f elf32 "$file" -o "$obj"
         objects+=("$obj")
-    done < <(find src -type f -name "*.asm" -print0 | sort -z)
+    done < <(find src/regular_session -type f -name "*.asm" -print0 | sort -z)
 
     # Compile C sources.
     while IFS= read -r -d '' file; do
@@ -47,11 +47,11 @@ link_kernel() {
             -fno-builtin \
             -fno-unwind-tables -fno-asynchronous-unwind-tables \
             -O2 \
-            -Isrc -Isrc/drivers \
+            -Isrc/regular_session -Isrc -Isrc/regular_session/drivers \
             -c "$file" -o "$obj"
 
         objects+=("$obj")
-    done < <(find src -type f -name "*.c" -print0 | sort -z)
+    done < <(find src/regular_session src/boot -type f -name "*.c" -print0 | sort -z)
 
     # Compile C++ sources. Hosted C++ features and SIMD are disabled for the kernel.
     while IFS= read -r -d '' file; do
@@ -76,7 +76,7 @@ link_kernel() {
             -c "$file" -o "$obj"
 
         objects+=("$obj")
-    done < <(find src -type f -name "*.cpp" -print0 | sort -z)
+    done < <(find src/regular_session src/boot -type f -name "*.cpp" -print0 | sort -z)
 
     if [ "${#objects[@]}" -eq 0 ]; then
         echo "[ERROR] No .asm, .c, or .cpp source files found under src/."
@@ -94,15 +94,104 @@ link_kernel() {
     echo "[SUCCESS] Kernel linked: build/kernel.elf"
 }
 
+
+link_recovery() {
+    echo "[LINK] Compiling independent RecovEnv kernel..."
+
+    for tool in nasm gcc g++; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "[ERROR] Required tool not found: $tool"
+            return 1
+        fi
+    done
+
+    mkdir -p compile/recovery build
+    rm -rf compile/recovery/*
+    local -a objects=()
+
+    while IFS= read -r -d '' file; do
+        rel="${file#src/recov_env/}"
+        obj="compile/recovery/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
+        echo "[RECOV-ASM] $file"
+        nasm -f elf32 "$file" -o "$obj"
+        objects+=("$obj")
+    done < <(find src/recov_env -type f -name "*.asm" -print0 | sort -z)
+
+    while IFS= read -r -d '' file; do
+        rel="${file#src/recov_env/}"
+        obj="compile/recovery/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
+        echo "[RECOV-C] $file"
+        gcc -m32 -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
+            -fno-tree-vectorize -fno-tree-slp-vectorize -std=gnu11 \
+            -ffreestanding -fno-pie -fno-pic -fno-stack-protector \
+            -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+            -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
+            -c "$file" -o "$obj"
+        objects+=("$obj")
+    done < <(find src/recov_env -type f -name "*.c" -print0 | sort -z)
+
+    while IFS= read -r -d '' file; do
+        rel="${file#src/recov_env/}"
+        obj="compile/recovery/${rel%.*}.o"
+        mkdir -p "$(dirname "$obj")"
+        echo "[RECOV-CXX] $file"
+        g++ -m32 -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
+            -fno-tree-vectorize -fno-tree-slp-vectorize -std=gnu++17 \
+            -ffreestanding -fno-pie -fno-pic -fno-exceptions -fno-rtti \
+            -fno-stack-protector -fno-use-cxa-atexit -fno-threadsafe-statics \
+            -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+            -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
+            -c "$file" -o "$obj"
+        objects+=("$obj")
+    done < <(find src/recov_env -type f -name "*.cpp" -print0 | sort -z)
+
+    # Multiboot parsing is shared source, compiled separately against recovery headers.
+    echo "[RECOV-CXX] src/boot/Multiboot2.cpp"
+    g++ -m32 -march=i386 -mno-mmx -mno-sse -mno-sse2 -msoft-float \
+        -fno-tree-vectorize -fno-tree-slp-vectorize -std=gnu++17 \
+        -ffreestanding -fno-pie -fno-pic -fno-exceptions -fno-rtti \
+        -fno-stack-protector -fno-use-cxa-atexit -fno-threadsafe-statics \
+        -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+        -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
+        -c src/boot/Multiboot2.cpp -o compile/recovery/Multiboot2.o
+    objects+=("compile/recovery/Multiboot2.o")
+
+    if [ "${#objects[@]}" -eq 0 ]; then
+        echo "[ERROR] No recovery sources found."
+        return 1
+    fi
+
+    echo "[LINK] Linking recovery.elf..."
+    g++ -m32 -nostdlib -no-pie \
+        -Wl,-T,src/linker.ld -Wl,--build-id=none \
+        -o build/recovery.elf "${objects[@]}" -lgcc
+
+    if command -v grub-file >/dev/null 2>&1; then
+        if grub-file --is-x86-multiboot2 build/recovery.elf; then
+            echo "[CHECK] recovery.elf has a valid Multiboot2 header."
+        else
+            echo "[ERROR] recovery.elf is not recognized as a Multiboot2 kernel."
+            return 1
+        fi
+    else
+        echo "[WARN] grub-file not installed; skipped Multiboot2 validation."
+    fi
+
+    echo "[SUCCESS] Recovery kernel linked: build/recovery.elf"
+}
+
 build_iso() {
-    if [ ! -f build/kernel.elf ]; then
-        echo "[ERROR] build/kernel.elf is missing. Run './tools link' first."
+    if [ ! -f build/kernel.elf ] || [ ! -f build/recovery.elf ]; then
+        echo "[ERROR] Kernel artifacts are missing. Run './tools build' first."
         return 1
     fi
 
     echo "[ISO] Creating ShawnOS image..."
     mkdir -p iso/boot
     cp build/kernel.elf iso/boot/kernel.elf
+    cp build/recovery.elf iso/boot/recovery.elf
     grub-mkrescue -o build/shawnos.iso iso
     echo "[SUCCESS] ISO created: build/shawnos.iso"
 }
@@ -240,7 +329,11 @@ case "${1:-}" in
         ;;
     build)
         link_kernel
+        link_recovery
         build_iso
+        ;;
+    recovery)
+        link_recovery
         ;;
     run)
         run_qemu
@@ -279,7 +372,7 @@ case "${1:-}" in
     *)
         echo "ShawnOS Build Tools"
         echo
-        echo "Usage: ./tools {link|build|buildgrub|run|grub|inject|klepack|clean|newfile|push}"
+        echo "Usage: ./tools {link|recovery|build|buildgrub|run|grub|inject|klepack|clean|newfile|push}"
         exit 1
         ;;
 esac
