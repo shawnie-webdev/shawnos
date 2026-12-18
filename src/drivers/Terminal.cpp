@@ -180,7 +180,7 @@ namespace {
         for (uint32_t y = 0; y < rows; ++y) {
             for (uint32_t x = 0; x < columns; ++x) {
                 const bool beforeCursor = y < cursorRow ||
-                    (y == cursorRow && x < cursorColumn);
+                    (y == cursorRow && x <= cursorColumn);
                 const bool afterCursor = y > cursorRow ||
                     (y == cursorRow && x >= cursorColumn);
 
