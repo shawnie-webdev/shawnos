@@ -104,67 +104,69 @@ namespace {
     }
 }
 
-char Drivers::Keyboard::readCleanKbInput() {
+KeyEvent Drivers::Keyboard::readEvent() {
+    static uint8_t pauseBytesRemaining = 0;
+
     if (!available())
-        return 0;
+        return { KeyEventType::None, 0 };
 
-    uint8_t raw = readScancode();
+    const uint8_t raw = readScancode();
 
-    // Ignore extended-key prefix for now.
-    if (raw == 0xE0 || raw == 0xE1)
-        return 0;
+    // PS/2 Set 1 Pause is a six-byte sequence beginning with E1.
+    if (pauseBytesRemaining) {
+        --pauseBytesRemaining;
+        return { KeyEventType::None, 0 };
+    }
+    if (raw == 0xE1) {
+        extended = false;
+        pauseBytesRemaining = 5;
+        return { KeyEventType::None, 0 };
+    }
+    if (raw == 0xE0) {
+        extended = true;
+        return { KeyEventType::None, 0 };
+    }
 
-    bool released = raw & 0x80;
-    uint8_t code = raw & 0x7F;
+    if (extended) {
+        extended = false;
+        const bool released = (raw & 0x80u) != 0;
+        if (released)
+            return { KeyEventType::None, 0 };
 
-    // Modifier keys
+        switch (raw) {
+            case 0x48: return { KeyEventType::ArrowUp, 0 };
+            case 0x50: return { KeyEventType::ArrowDown, 0 };
+            case 0x4B: return { KeyEventType::ArrowLeft, 0 };
+            case 0x4D: return { KeyEventType::ArrowRight, 0 };
+            default: return { KeyEventType::None, 0 };
+        }
+    }
+
+    const bool released = (raw & 0x80u) != 0;
+    const uint8_t code = raw & 0x7Fu;
+
     if (code == 0x2A || code == 0x36) {
         shiftPressed = !released;
-        return 0;
+        return { KeyEventType::None, 0 };
     }
 
     if (code == 0x3A) {
         if (!released)
             capsLock = !capsLock;
-        return 0;
+        return { KeyEventType::None, 0 };
     }
 
-    // Ignore other key releases.
     if (released)
-        return 0;
+        return { KeyEventType::None, 0 };
 
-    return decodeScancode(code);
+    const char character = decodeScancode(code);
+    if (!character)
+        return { KeyEventType::None, 0 };
+
+    return { KeyEventType::Character, character };
 }
 
-enum class SpecialKey {
-    ARROW_UP,
-    ARROW_DOWN,
-    ARROW_LEFT,
-    ARROW_RIGHT,
-    CAPS_LOCK,
-    SHIFT_LEFT,
-    SHIFT_RIGHT,
-    NONE,
-};
-
-SpecialKey Drivers::Keyboard::readArrowInput() {
-    if (!available()) {
-        return SpecialKey::NONE;
-    }
-
-    const uint8_t raw = readScancode();
-    if (raw == 0xE0 || raw == 0xE1) {
-        extended = true;
-        return SpecialKey::NONE;
-    }
-
-    if (!extended) return SpecialKey::NONE;
-    extended = false;
-    switch (raw) {
-        case 0x48: return SpecialKey::ARROW_UP;
-        case 0x50: return SpecialKey::ARROW_DOWN;
-        case 0x4B: return SpecialKey::ARROW_LEFT;
-        case 0x4D: return SpecialKey::ARROW_RIGHT;
-        default: return SpecialKey::NONE;
-    }
+char Drivers::Keyboard::readCleanKbInput() {
+    const KeyEvent event = readEvent();
+    return event.type == KeyEventType::Character ? event.character : 0;
 }
