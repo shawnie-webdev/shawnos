@@ -33,22 +33,9 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     // Terminal is the text-console layer on top of Display, not a hardware backend.
     ShawnOS::Boot::mapFramebuffer();
 
-    if (!Display::initialize(Display::Backend::VGATextMode)) // NOTE: HDMI IS DISABLED AND SCRAPPED IN RECOVERY!!
-        haltKernel();
-    if (!Terminal::initialize())
-        haltKernel();
-
     Terminal::clear();
     Terminal::write("ShawnOS display initialized.\n");
     Terminal::write("Backend: ");
-    Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
-        ? "Framebuffer\n"
-        : "VGA text mode\n");
-    Terminal::write("Resolution: ");
-    Terminal::write(static_cast<int>(Display::getWidth()));
-    Terminal::write("x");
-    Terminal::write(static_cast<int>(Display::getHeight()));
-    Terminal::write("\n");
 
     Terminal::write("IDT initialized.\n");
     Terminal::write("PIC remapped; IRQs masked until registered.\n");
@@ -118,4 +105,5 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
 
     Terminal::write("Entering RECOVERY ENVIRONMENT");
     // TODO: add some code
+
 }

@@ -5,7 +5,6 @@
 
 #include "ACPI.hpp"
 #include "DiskATA.hpp"
-#include "Display.hpp"
 #include "IDT.hpp"
 #include "IRQ.hpp"
 #include "Keyboard.hpp"
