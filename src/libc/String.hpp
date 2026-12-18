@@ -42,7 +42,7 @@ public:
     String trimSuffix(const char* suffix) const;
     String substring(unsigned int start, unsigned int count = MAX_CAPACITY) const;
     String replace(const char* oldText, const char* newText) const;
-    int toInt();
+    int toInt() const;
 
     // A null or empty separator splits on runs of ASCII whitespace.
     // A non-empty separator preserves empty fields, like Python str.split(sep).
