@@ -560,13 +560,25 @@ void processCommand(String& command, const char*& cursor, String& cwd) {
     } else if (command.equals("exit")) {
         printLine("Leaving ShawnOS shell.");
     } else if (command.equals("shutdown")) {
+        if (!ShawnOS::dreg.updateInt("kernel/clean-shutdown", 1)) {
+            printLine("shutdown: could not save clean-shutdown marker.");
+            return;
+        }
         printLine("ShawnOS: requesting ACPI shutdown...");
-        if (!Drivers::ACPI::shutdown())
+        if (!Drivers::ACPI::shutdown()) {
+            ShawnOS::dreg.updateInt("kernel/clean-shutdown", 0);
             printLine("shutdown: ACPI shutdown unavailable or not configured.");
+        }
     } else if (command.equals("reboot")) {
+        if (!ShawnOS::dreg.updateInt("kernel/clean-shutdown", 1)) {
+            printLine("reboot: could not save clean-shutdown marker.");
+            return;
+        }
         printLine("ShawnOS: requesting system reboot...");
-        if (!Drivers::ACPI::reboot())
+        if (!Drivers::ACPI::reboot()) {
+            ShawnOS::dreg.updateInt("kernel/clean-shutdown", 0);
             printLine("reboot: ACPI reset unavailable; reboot request failed.");
+        }
     } else if (command.equals("mount")) {
         String device;
         if (!readToken(cursor, device)) {
