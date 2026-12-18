@@ -1,16 +1,10 @@
 #include "drivers/__init__.hpp"
-#include "programs/bash.hpp"
-#include "programs/klexec.hpp"
-#include "api/kapi.hpp"
-#include "api/pmm.hpp"
-#include "memory/vmm.hpp"
-#include "memory/heap.hpp"
-#include "filesystem/VFS.hpp"
-#include "filesystem/DevFS.hpp"
-#include "filesystem/FAT32.hpp"
-#include "libc/Registry.hpp"
+#include "./filesystem/VFS.hpp"
+#include "./filesystem/DevFS.hpp"
+#include "./filesystem/FAT32.hpp"
+#include "./libc/Registry.hpp"
 #include "GlobalRegistry.hpp"
-#include "boot/Multiboot2.hpp"
+#include "./boot/Multiboot2.hpp"
 #include <stdint.h>
 
 namespace {
@@ -35,17 +29,11 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     if (!ShawnOS::Boot::initialize(magic, multibootAddress))
         haltKernel();
 
-    if (!PMM::initialize(multibootAddress))
-        haltKernel();
-
-    if (!VMM::initialize())
-        haltKernel();
-
     // Initialize the selected display backend before writing to the terminal.
     // Terminal is the text-console layer on top of Display, not a hardware backend.
     ShawnOS::Boot::mapFramebuffer();
 
-    if (!Display::initialize(Display::Backend::Auto))
+    if (!Display::initialize(Display::Backend::VGATextMode)) // NOTE: HDMI IS DISABLED AND SCRAPPED IN RECOVERY!!
         haltKernel();
     if (!Terminal::initialize())
         haltKernel();
@@ -68,22 +56,6 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         ? "ACPI: initialized.\n"
         : "ACPI: tables or S5 sleep state unavailable.\n");
 
-    Terminal::write("Physical memory manager initialized. Free 4 KiB pages: ");
-    Terminal::write(static_cast<int>(PMM::getFreePageCount()));
-    Terminal::write("\nPaging enabled.\n");
-
-    Terminal::write("Initializing kernel heap...\n");
-    if (!Heap::initialize()) {
-        Terminal::write("ERROR: kernel heap initialization failed.\n");
-        haltKernel();
-    }
-
-    Terminal::write("Kernel heap initialized.\n");
-    if (!KAPI::initialize()) {
-        Terminal::write("ERROR: KAPI driver registry initialization failed.\n");
-        haltKernel();
-    }
-    Terminal::write("KAPI initialized; built-in display, keyboard, and disk interfaces registered.\n");
     Terminal::write("Initializing VFS, DevFS, and EtcFS...\n");
     if (!VFS::initialize()) {
         Terminal::write("ERROR: VFS initialization failed.\n");
@@ -96,18 +68,16 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: disk has no supported MBR partition table or ATA initialization failed.\n");
         haltKernel();
     }
-    if (firstBoot)
-        Terminal::write("First boot detected: partition table created.\n");
-    else
+    if (firstBoot) {
+        Terminal::write("First boot detected: halting\n");
+        haltKernel();
+    } else {
         Terminal::write("Existing MBR detected; checking root filesystem.\n");
+    }
 
     if (Drivers::FAT32::isBlankPartition("/dev/ide0n1p1")) {
-        Terminal::write("Blank root partition detected; formatting FAT32...\n");
-        if (!Drivers::FAT32::format("/dev/ide0n1p1")) {
-            Terminal::write("ERROR: FAT32 first-boot formatting failed.\n");
-            haltKernel();
-        }
-        Terminal::write("FAT32 formatting complete.\n");
+        Terminal::write("Blank root partition detected; halting...\n");
+        haltKernel();
     } else {
         Terminal::write("Root partition contains data; filesystem will not be reformatted.\n");
     }
@@ -145,21 +115,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("Registry configuration loaded (or initialized on first boot).\n");
     }
     Terminal::write("VFS initialized; /etc is persistent on the root partition.\n");
-    if (!KLE::initialize()) {
-        Terminal::write("ERROR: KLE module manager initialization failed.\n");
-        haltKernel();
-    }
-    int previousCleanShutdown = 1;
-    if (!ShawnOS::dreg.getInt("kernel/clean-shutdown", &previousCleanShutdown))
-        previousCleanShutdown = 1;
 
-    if (previousCleanShutdown == 0)
-        Terminal::write("Previous session ended unexpectedly; recovery mode recommended.\n");
-
-    if (!ShawnOS::dreg.updateInt("kernel/clean-shutdown", 0))
-        Terminal::write("WARNING: could not persist unclean-session marker.\n");
-
-    Terminal::write("KLE kernel module manager initialized.\n");
-    Terminal::write("ShawnOS CLI starting...\n");
-    bash_entry();
+    Terminal::write("Entering RECOVERY ENVIRONMENT");
+    // TODO: add some code
 }

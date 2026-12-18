@@ -73,7 +73,7 @@ KAPI is initialized by the kernel and registers the built-in `display`,
 `KAPI::DriverHeader` containing an ABI version and the interface structure
 size. Modules should request the minimum version and size they require.
 
-Include `src/api/kapi.hpp` while building a module. For example:
+Include `../src/regular_session/api` while building a module. For example:
 
 ```cpp
 #include "api/kapi.hpp"
