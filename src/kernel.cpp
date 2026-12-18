@@ -14,6 +14,8 @@
 #include <stdint.h>
 
 namespace {
+    bool validCleanShutdownValue(int value) { return value == 0 || value == 1; }
+
     [[noreturn]] void haltKernel() {
         for (;;)
             asm volatile("cli; hlt");
@@ -125,6 +127,17 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: could not create /etc on root partition.\n");
         haltKernel();
     }
+    // Register before loading so the saved value can be restored.
+    ShawnOS::Key cleanShutdownKey{};
+    cleanShutdownKey.key = "kernel/clean-shutdown";
+    cleanShutdownKey.type = ShawnOS::KeyType::RWKey;
+    cleanShutdownKey.valueType = ShawnOS::RegistryValueType::IntegerSetter;
+    cleanShutdownKey.dataint = 1;
+    cleanShutdownKey.dataintSetter = validCleanShutdownValue;
+    if (!ShawnOS::dreg.attach(cleanShutdownKey)) {
+        Terminal::write("ERROR: could not register clean-shutdown status.\\n");
+        haltKernel();
+    }
     Terminal::write("Loading registry configuration from /etc/registry.cfg...\n");
     if (!ShawnOS::dreg.load()) {
         Terminal::write("WARNING: registry configuration could not be loaded.\n");
@@ -136,12 +149,15 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("ERROR: KLE module manager initialization failed.\n");
         haltKernel();
     }
-    int recovMode;
-    if (ShawnOS::dreg.getInt("acpi/ison", &recovMode) ) {
-        if (recovMode == 1) {
-            Terminal::write("System in RECOVERY MODE!\n");
-        }
-    }
+    int previousCleanShutdown = 1;
+    if (!ShawnOS::dreg.getInt("kernel/clean-shutdown", &previousCleanShutdown))
+        previousCleanShutdown = 1;
+
+    if (previousCleanShutdown == 0)
+        Terminal::write("Previous session ended unexpectedly; recovery mode recommended.\\n");
+
+    if (!ShawnOS::dreg.updateInt("kernel/clean-shutdown", 0))
+        Terminal::write("WARNING: could not persist unclean-session marker.\\n");
 
     Terminal::write("KLE kernel module manager initialized.\n");
     Terminal::write("ShawnOS CLI starting...\n");
