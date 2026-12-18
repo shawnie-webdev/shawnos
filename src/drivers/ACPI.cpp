@@ -297,7 +297,10 @@ bool shutdown() {
     if (!ready || !acpiEnabled())
         return false;
 
+    uint32_t savedFlags;
+    asm volatile ("pushfl; popl %0" : "=r"(savedFlags));
     asm volatile ("cli");
+
     uint16_t a = inw(pm1aControl);
     a = static_cast<uint16_t>((a & ~(7u << 10)) |
         (static_cast<uint16_t>(sleepTypeA) << 10) | (1u << 13));
@@ -310,36 +313,57 @@ bool shutdown() {
         outw(pm1bControl, b);
     }
 
-    // Do not access the registry or filesystem after disabling interrupts.
-    haltForever();
-    return true;
+    // A successful S5 transition stops execution. If we are still running
+    // after this bounded wait, report failure so the caller can undo its
+    // clean-shutdown marker instead of falsely recording a clean shutdown.
+    for (volatile uint32_t i = 0; i < 10000000u; ++i)
+        asm volatile ("pause");
+
+    if (savedFlags & (1u << 9))
+        asm volatile ("sti");
+    return false;
 }
 
 bool reboot() {
+    uint32_t savedFlags;
+    asm volatile ("pushfl; popl %0" : "=r"(savedFlags));
     asm volatile ("cli");
+
     if (hasResetRegister) {
         if (resetRegister.addressSpace == 1 && resetRegister.address <= 0xFFFF) {
             outb(static_cast<uint16_t>(resetRegister.address), resetValue);
-            for (volatile uint32_t i = 0; i < 1000000; ++i)
+            for (volatile uint32_t i = 0; i < 1000000u; ++i)
                 asm volatile ("pause");
         } else if (resetRegister.addressSpace == 0 &&
                    resetRegister.address <= 0xFFFFFFFFULL) {
             *reinterpret_cast<volatile uint8_t*>(
                 static_cast<uint32_t>(resetRegister.address)) = resetValue;
-            for (volatile uint32_t i = 0; i < 1000000; ++i)
+            for (volatile uint32_t i = 0; i < 1000000u; ++i)
                 asm volatile ("pause");
         }
     }
 
-    // Legacy 8042 reset fallback. Wait until the controller input buffer is empty.
-    for (uint32_t i = 0; i < 1000000 && (inb(0x64) & 0x02); ++i)
+    // Legacy 8042 reset fallback. Do not write while the input buffer is full.
+    bool inputBufferEmpty = false;
+    for (uint32_t i = 0; i < 1000000u; ++i) {
+        if ((inb(0x64) & 0x02) == 0) {
+            inputBufferEmpty = true;
+            break;
+        }
         asm volatile ("pause");
-    if (!(inb(0x64) & 0x02))
-        outb(0x64, 0xFE);
+    }
 
-    // Do not access the registry or filesystem from the reset path.
-    haltForever();
-    return true;
+    if (inputBufferEmpty) {
+        outb(0x64, 0xFE);
+        for (volatile uint32_t i = 0; i < 1000000u; ++i)
+            asm volatile ("pause");
+    }
+
+    // If neither reset mechanism restarted the machine, return control to
+    // the shell. It will restore kernel/clean-shutdown to zero.
+    if (savedFlags & (1u << 9))
+        asm volatile ("sti");
+    return false;
 }
 }
 }
