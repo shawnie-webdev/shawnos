@@ -273,8 +273,9 @@ String String::replace(const char* oldText, const char* newText) const {
 int String::toInt() {
     int result = 0;
 
-    for (uint8_t i = 0; i < length_; ++i) {
+    for (uint16_t i = 0; i < length_; ++i) {
         switch (data_[i]) {
+            case '-' : result = -result; break;
             case '0' : break;
             case '1' : result = (result + 1) * (i+1); break;
             case '2' : result = (result + 2) * (i+1); break;

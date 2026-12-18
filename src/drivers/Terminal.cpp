@@ -153,9 +153,42 @@ namespace {
     }
 
     void processANSI(String text) {
-        if (text.startsWith("A")) {
+        if (text.endsWith("A")) {
             // Cursor UP
-            Terminal::setCursor(cursorColumn, cursorRow + );
+            Terminal::setCursor(cursorColumn,
+                cursorRow + text.replace("A", "").toInt()
+                );
+        }
+        if (text.endsWith("B")) {
+            // Cursor UP
+            Terminal::setCursor(cursorColumn,
+                cursorRow - text.replace("B", "").toInt()
+                );
+        }
+        if (text.endsWith("C")) {
+            // Cursor UP
+            Terminal::setCursor(cursorColumn + text.replace("C", "").toInt(),
+                cursorRow
+                );
+        }
+        if (text.endsWith("D")) {
+            // Cursor UP
+            Terminal::setCursor(cursorColumn - text.replace("D", "").toInt(),
+                cursorRow
+                );
+        }
+
+        switch (text.c_str()) {
+            case "0J":
+                for (uint32_t i = cursorRow; i < Display::getRows(); ++i) {
+                    Terminal::write(' ');
+                }
+                break;
+            case "1J":
+                for (uint32_t i = cursorRow; i > 0 --i) {
+                    Terminal::write(' ');
+                }
+                break;
         }
     }
 }
