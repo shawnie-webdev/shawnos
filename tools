@@ -72,7 +72,7 @@ link_kernel() {
             -fno-builtin \
             -fno-unwind-tables -fno-asynchronous-unwind-tables \
             -O2 \
-            -Isrc -Isrc/drivers \
+            -Isrc/regular_session -Isrc -Isrc/regular_session/drivers \
             -c "$file" -o "$obj"
 
         objects+=("$obj")
