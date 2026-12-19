@@ -236,20 +236,24 @@ namespace {
     }
 
     void showHomepage() {
-        Terminal::setCursor(0, 0);
-        drawHeader("Recovery/");
-
         String optionsClean;
         optionsClean.append(" Filesystem check  / System integrity check  / Driver fix  / Diagnose system  / Return to GRUB  ");
+        const StringList options = optionsClean.split("/");
 
-        switch (optionMenu(2, 5, optionsClean.split("/"))) {
-            case 4:
-                ACPI::reboot();
-            default:
-                errormsg("ERROR!", "\nUnknown option");
+        // Keep returning to the menu without growing the kernel stack.
+        while (true) {
+            Terminal::clear();
+            drawHeader("Recovery/");
+
+            switch (optionMenu(2, 5, options)) {
+                case 4:
+                    ACPI::reboot();
+                    break;
+                default:
+                    errormsg("ERROR!", "Unknown option");
+                    break;
+            }
         }
-        showHomepage();
-
     }
 }
 
