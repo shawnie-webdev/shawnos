@@ -40,7 +40,7 @@ namespace {
         Terminal::setCursor(0, Display::getRows()-1);
         for (uint32_t i = 0; i < cols-1; i++) Terminal::write(" ");
         Terminal::setCursor(0, Display::getRows()-1);
-        Terminal::write("[UP/DOWN] - Navigate | [ENTER] - Choose                   ");
+        Terminal::write("[UP/DOWN] - Navigate | [ENTER] - Choose/Exit message                  ");
 
         Terminal::setBackgroundColor(5263615);
         Terminal::setForegroundColor(0);
@@ -142,8 +142,8 @@ namespace {
             uint32_t written = 0;
 
             // Skip spaces at the beginning of a line
-            while (*ptr == ' ')
-                ++ptr;
+            //while (*ptr == ' ')
+            //    ++ptr;
 
             while (*ptr && written < width) {
                 // Find the next word
@@ -235,22 +235,55 @@ namespace {
         }
     }
 
+
+    void showFS() {
+        Terminal::setBackgroundColor(5263615);
+        Terminal::setForegroundColor(0);
+        Terminal::clear();
+
+        Terminal::clear();
+        drawHeader("Recovery/Filesystem");
+
+        String optionsClean;
+        optionsClean.append(" Return / im just a placeholder");
+        const StringList options = optionsClean.split("/");
+
+        Terminal::clear();
+        drawHeader("Recovery/");
+
+        Terminal::setCursor(2, 4);
+        Terminal::write("Select a device here:");
+        switch (optionMenu(2, 5, options)) {
+            default:
+                break;
+        }
+    }
+
     void showHomepage() {
         String optionsClean;
-        optionsClean.append(" Filesystem check  / System integrity check  / Driver fix  / Diagnose system  / Return to GRUB  ");
+        optionsClean.append(" Filesystem options  / System integrity check  / Driver fix  / Diagnose system  / Return to GRUB  ");
         const StringList options = optionsClean.split("/");
 
         // Keep returning to the menu without growing the kernel stack.
         while (true) {
             Terminal::clear();
+            Terminal::setBackgroundColor(5263615);
+            Terminal::setForegroundColor(0);
+            Terminal::clear();
             drawHeader("Recovery/");
 
             switch (optionMenu(2, 5, options)) {
+                case 0:
+                    showFS();
+                    break;
                 case 4:
                     ACPI::reboot();
                     break;
                 default:
-                    errormsg("ERROR!", "Unknown option");
+                    errormsg("ERROR!", "Unknown option.");
+                    Terminal::setBackgroundColor(5263615);
+                    Terminal::setForegroundColor(0);
+                    Terminal::clear();
                     break;
             }
         }
@@ -261,6 +294,5 @@ void launchRecovEnv() {
     Terminal::setBackgroundColor(5263615);
     Terminal::setForegroundColor(0);
     Terminal::clear();
-
     showHomepage();
 }
