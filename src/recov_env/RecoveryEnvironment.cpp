@@ -61,27 +61,129 @@ namespace {
 
         for (uint32_t item = 0; item < visibleItems; ++item) {
             const bool selected = item == select;
+
             Terminal::setBackgroundColor(selected ? 0xFFFFFF : 0x0d2361);
             Terminal::setForegroundColor(selected ? 0x000000 : 0xFFFFFF);
-            Terminal::setCursor(static_cast<int>(x), static_cast<int>(y + item));
+            Terminal::setCursor(x, y + item);
 
-            String option;
-            option.append(options[item].c_str());
-            option.pop();
-            Terminal::write(option.c_str());
+            const String& option = options[item];
+
+            for (uint32_t column = 0; column < width; ++column) {
+                if (column < option.length()) {
+                    Terminal::write(option[column]);
+                } else {
+                    Terminal::write(' ');
+                }
+            }
         }
 
-        // this part here tries to cover out that weird white thing
-        // its not doing that ig
-        Terminal::setBackgroundColor(0x00FFAA); // changed color to see where it's putting it
+        Terminal::setBackgroundColor(0x0d2361);
         for (uint32_t cleany = 0; cleany < options.size(); ++cleany) {
+            if (cleany == select) { continue; }
+
             Terminal::setCursor(static_cast<int>(x+width+1), static_cast<int>(y + cleany));
             Terminal::setCursor(static_cast<int>(x+width), static_cast<int>(y + cleany));
-            Terminal::write("C");
+            Terminal::write(" ");
         }
 
         Terminal::setBackgroundColor(0x08661F);
         Terminal::setForegroundColor(0xFFFFFF);
+    }
+
+    void waitForEnter() {
+        KeyEvent event;
+
+        do {
+            event = Keyboard::readEvent();
+            if (event.type == KeyEventType::None)
+                asm volatile("pause");
+        } while (
+            event.type != KeyEventType::Character ||
+            event.character != '\n'
+        );
+    }
+
+    void errormsg(const char* header, const char* text) {
+        constexpr uint32_t boxWidth = 40;
+        constexpr uint32_t messageRows = 3;
+
+        const uint32_t screenWidth = Display::getColumns();
+        const uint32_t screenHeight = Display::getRows();
+
+        const uint32_t width =
+            boxWidth < screenWidth ? boxWidth : screenWidth;
+
+        const uint32_t cx = screenWidth / 2;
+        const uint32_t cy = screenHeight / 2;
+
+        const uint32_t x = cx - width / 2;
+        const uint32_t y = cy - 2;
+
+        // Draw header background
+        Terminal::setBackgroundColor(0xFFFFFF);
+        Terminal::setForegroundColor(0x000000);
+        Terminal::setCursor(x, y);
+
+        uint32_t headerLength = strlen(header);
+
+        for (uint32_t i = 0; i < width; ++i) {
+            Terminal::write(i < headerLength ? header[i] : ' ');
+        }
+
+        // Draw message background
+        Terminal::setBackgroundColor(0x0d2361);
+        Terminal::setForegroundColor(0xFFFFFF);
+
+        const char* ptr = text;
+
+        for (uint32_t line = 0; line < messageRows; ++line) {
+            Terminal::setCursor(x, y + 1 + line);
+
+            uint32_t written = 0;
+
+            // Skip spaces at the beginning of a line
+            while (*ptr == ' ')
+                ++ptr;
+
+            while (*ptr && written < width) {
+                // Find the next word
+                const char* word = ptr;
+                uint32_t wordLength = 0;
+
+                while (word[wordLength] && word[wordLength] != ' ')
+                    ++wordLength;
+
+                // Wrap if the word doesn't fit
+                if (written > 0 && written + wordLength > width)
+                    break;
+
+                // Handle words longer than the entire line
+                if (written == 0 && wordLength > width) {
+                    wordLength = width;
+                }
+
+                for (uint32_t i = 0; i < wordLength; ++i) {
+                    Terminal::write(*ptr++);
+                    ++written;
+                }
+
+                while (*ptr == ' ')
+                    ++ptr;
+
+                if (*ptr && written < width) {
+                    Terminal::write(' ');
+                    ++written;
+                }
+            }
+
+            // Fill remaining space
+            while (written < width) {
+                Terminal::write(' ');
+                ++written;
+            }
+        }
+
+        waitForEnter();
     }
 
     int optionMenu(uint32_t x, uint32_t y, const StringList& options) {
@@ -101,7 +203,6 @@ namespace {
 
         if (width > columns - x)
             width = columns - x;
-        width = width + 2; // padding
 
         uint32_t select = 0;
         drawList(x, y, options, select, width);
@@ -139,9 +240,15 @@ namespace {
         drawHeader("Recovery/");
 
         String optionsClean;
-        optionsClean.append("Filesystem check/System integrity check/Driver fix/Diagnose system/Return to GRUB");
+        optionsClean.append(" Filesystem check  / System integrity check  / Driver fix  / Diagnose system  / Return to GRUB  ");
 
-        optionMenu(2, 5, optionsClean.split("/"));
+        switch (optionMenu(2, 5, optionsClean.split("/"))) {
+            case 4:
+                ACPI::reboot();
+            default:
+                errormsg("ERROR!", "\nUnknown option");
+        }
+        showHomepage();
 
     }
 }
