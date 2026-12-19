@@ -81,9 +81,10 @@ namespace {
         }
 
         uint8_t select = 0;
+        drawList(x, y, options, select, width, height);
 
         while (!enterPressed) {
-            switch (Keyboard::readEvent();) {
+            switch (Keyboard::readEvent().type) {
                 case KeyEventType::None:
                     break;
                 case KeyEventType::ArrowDown:
@@ -96,7 +97,7 @@ namespace {
                     break;
             }
         }
-        return select
+        return select;
     }
 
     void showHomepage() {
