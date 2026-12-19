@@ -167,7 +167,7 @@ KeyEvent Drivers::Keyboard::readEvent() {
         if (enterPressed)
             return { KeyEventType::None, 0 };
         enterPressed = true;
-        return { KeyEventType::Character, '\\n' };
+        return { KeyEventType::Character, '\n' };
     }
 
     if (released)
