@@ -113,7 +113,7 @@ namespace {
                     break;
 
                 case KeyEventType::Character:
-                    if (event.character == '\\n')
+                    if (event.character == '\n')
                         return static_cast<int>(select);
                     break;
 
