@@ -46,58 +46,82 @@ namespace {
         Terminal::setForegroundColor(0);
     }
 
-    void drawList(uint8_t x, uint8_t y, StringList options, uint8_t select, uint8_t width, uint8_t height) {
-        //draw bounding box
-        Terminal::setBackgroundColor(550815);
-        for (uint32_t dx = x; dx < x+width-1; ++dx) {
-            for (uint32_t dy = y; dy < y+height-1; ++dy) {
-                Terminal::setCursor(dx, dy);
-                Terminal::write("");
+    void drawList(uint32_t x, uint32_t y, const StringList& options,
+                  uint32_t select, uint32_t width) {
+        const uint32_t rows = Display::getRows();
+        const uint32_t columns = Display::getColumns();
+        if (x >= columns || y >= rows)
+            return;
+
+        if (width > columns - x)
+            width = columns - x;
+
+        const uint32_t visibleItems =
+            options.size() < rows - y ? options.size() : rows - y;
+
+        for (uint32_t item = 0; item < visibleItems; ++item) {
+            const bool selected = item == select;
+            Terminal::setBackgroundColor(selected ? 0xFFFFFF : 0x08661F);
+            Terminal::setForegroundColor(selected ? 0x000000 : 0xFFFFFF);
+            Terminal::setCursor(static_cast<int>(x), static_cast<int>(y + item));
+
+            const String& option = options[item];
+            for (uint32_t column = 0; column < width; ++column) {
+                Terminal::write(column < option.length() ? option[column] : ' ');
             }
         }
 
-        // draw options
-        for (uint32_t item = 0; item < options.size()-1; item++) {
-            Terminal::setCursor(x, y+item);
-            if (item == select) {
-                Terminal::setBackgroundColor(16777215); // white
-            } else {
-                Terminal::setBackgroundColor(550815); //regular
-            }
-
-            Terminal::write(options[item].c_str());
-        }
-
+        Terminal::setBackgroundColor(0x08661F);
+        Terminal::setForegroundColor(0xFFFFFF);
     }
 
-    int optionMenu(uint8_t x, uint8_t y, StringList options) {
-        bool enterPressed = false;
+    int optionMenu(uint32_t x, uint32_t y, const StringList& options) {
+        if (options.empty())
+            return -1;
 
-        uint8_t width = 0;
-        uint8_t height = 0;
-        for (int i = 0; i < options.size(); i++) {
-            if (options[i].length() > width) width = options[i].length();
-            height = i;
+        const uint32_t rows = Display::getRows();
+        const uint32_t columns = Display::getColumns();
+        if (x >= columns || y >= rows)
+            return -1;
+
+        uint32_t width = 0;
+        for (uint32_t i = 0; i < options.size(); ++i) {
+            if (options[i].length() > width)
+                width = options[i].length();
         }
 
-        uint8_t select = 0;
-        drawList(x, y, options, select, width, height);
+        if (width > columns - x)
+            width = columns - x;
 
-        while (!enterPressed) {
-            switch (Keyboard::readEvent().type) {
-                case KeyEventType::None:
-                    break;
+        uint32_t select = 0;
+        drawList(x, y, options, select, width);
+
+        while (true) {
+            const KeyEvent event = Keyboard::readEvent();
+
+            switch (event.type) {
                 case KeyEventType::ArrowDown:
-                    if (select > 0) {select--;}
-                    drawList(x, y, options, select, width, height);
+                    if (select + 1 < options.size())
+                        ++select;
+                    drawList(x, y, options, select, width);
                     break;
+
                 case KeyEventType::ArrowUp:
-                    if (select < options.size()) {select++;}
-                    drawList(x, y, options, select, width, height);
+                    if (select > 0)
+                        --select;
+                    drawList(x, y, options, select, width);
+                    break;
+
+                case KeyEventType::Character:
+                    if (event.character == '\\n')
+                        return static_cast<int>(select);
+                    break;
+
+                default:
+                    asm volatile("pause");
                     break;
             }
         }
-        return select;
     }
 
     void showHomepage() {
