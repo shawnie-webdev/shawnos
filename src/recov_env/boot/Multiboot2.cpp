@@ -1,16 +1,20 @@
-#include "../../boot/Multiboot2.hpp"
+#include "Multiboot2.hpp"
 
 namespace ShawnOS::Boot {
 namespace {
 const Info* bootInfo = nullptr;
 Framebuffer fb = {};
+
+bool validRange(uint32_t base, uint32_t size, uint32_t total) {
+    return base <= total && size <= total - base;
+}
 }
 
 bool initialize(uint32_t magic, uint32_t infoAddress) {
     bootInfo = nullptr;
     fb = {};
 
-    if (magic != MULTIBOOT2_BOOT_MAGIC || !infoAddress)
+    if (magic != MULTIBOOT2_BOOT_MAGIC || infoAddress == 0)
         return false;
 
     const auto* info = reinterpret_cast<const Info*>(infoAddress);
@@ -23,11 +27,10 @@ bool initialize(uint32_t magic, uint32_t infoAddress) {
     uint32_t offset = sizeof(Info);
     bool foundEnd = false;
 
-    while (offset <= info->totalSize &&
-           sizeof(Tag) <= info->totalSize - offset) {
+    while (validRange(offset, sizeof(Tag), info->totalSize)) {
         const auto* tag = reinterpret_cast<const Tag*>(base + offset);
         if (tag->size < sizeof(Tag) ||
-            tag->size > info->totalSize - offset)
+            !validRange(offset, tag->size, info->totalSize))
             return false;
 
         if (tag->type == MULTIBOOT2_TAG_END) {
@@ -37,9 +40,13 @@ bool initialize(uint32_t magic, uint32_t infoAddress) {
             break;
         }
 
-        if (tag->type == MULTIBOOT2_TAG_FRAMEBUFFER &&
-            tag->size >= sizeof(FramebufferTag)) {
-            const auto* source = reinterpret_cast<const FramebufferTag*>(tag);
+        if (tag->type == MULTIBOOT2_TAG_FRAMEBUFFER) {
+            if (tag->size < sizeof(FramebufferTag))
+                return false;
+
+            const auto* source =
+                reinterpret_cast<const FramebufferTag*>(tag);
+
             fb.physicalAddress = source->address;
             fb.pitch = source->pitch;
             fb.width = source->width;
@@ -68,7 +75,8 @@ bool initialize(uint32_t magic, uint32_t infoAddress) {
         return false;
 
     bootInfo = info;
-    return true;
+    return fb.width != 0 && fb.height != 0 &&
+           fb.pitch != 0 && fb.physicalAddress != 0;
 }
 
 const Info* information() {
@@ -79,8 +87,30 @@ const Framebuffer* framebuffer() {
     return bootInfo ? &fb : nullptr;
 }
 
-// Recovery intentionally uses VGA text mode and does not map a framebuffer.
 bool mapFramebuffer() {
-    return bootInfo != nullptr;
+    if (!bootInfo ||
+        fb.physicalAddress == 0 ||
+        fb.width == 0 ||
+        fb.height == 0 ||
+        fb.pitch == 0)
+        return false;
+
+    // Calculate framebuffer size.
+    const uint64_t bytes =
+        static_cast<uint64_t>(fb.pitch) * fb.height;
+
+    // Ensure the framebuffer fits within the 32-bit address space.
+    if (bytes == 0 ||
+        fb.physicalAddress > 0xFFFFFFFFull ||
+        bytes > 0x100000000ull - fb.physicalAddress)
+        return false;
+
+    // Direct physical access: valid when paging is disabled
+    // and the framebuffer is addressable in the current mode.
+    fb.pixels = reinterpret_cast<volatile uint8_t*>(
+        static_cast<uint32_t>(fb.physicalAddress)
+    );
+
+    return true;
 }
 }

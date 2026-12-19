@@ -1,8 +1,8 @@
-#include "../drivers/Terminal.hpp"
+#include "../../recov_env/drivers/Terminal.hpp"
 #include <stdint.h>
 
 #include "../libc/Registry.hpp"
-#include "../drivers/Display.hpp"
+#include "../../recov_env/drivers/Display.hpp"
 
 namespace {
     struct __attribute__((packed)) ExceptionFrame {

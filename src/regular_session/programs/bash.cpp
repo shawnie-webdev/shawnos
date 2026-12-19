@@ -1,7 +1,7 @@
 #include "bash.hpp"
 #include "klexec.hpp"
 #include "../api/kapi.hpp"
-#include "../drivers/__init__.hpp"
+#include "../../recov_env/drivers/__init__.hpp"
 #include "../libc/String.hpp"
 #include "../libc/Registry.hpp"
 #include "../filesystem/VFS.hpp"

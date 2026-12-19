@@ -1,5 +1,5 @@
-#include "Display.hpp"
-#include "../libc/Registry.hpp"
+#include "../../regular_session/drivers/Display.hpp"
+#include "../../regular_session/libc/Registry.hpp"
 #include <stdint.h>
 
 namespace {

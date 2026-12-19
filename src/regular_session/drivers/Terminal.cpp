@@ -1,7 +1,7 @@
-#include "Terminal.hpp"
+#include "../../regular_session/drivers/Terminal.hpp"
 #include "Display.hpp"
-#include "../libc/Registry.hpp"
-#include "../libc/String.hpp"
+#include "../../regular_session/libc/Registry.hpp"
+#include "../../regular_session/libc/String.hpp"
 #include <stdint.h>
 
 using namespace ShawnOS;

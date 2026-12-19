@@ -1,9 +1,9 @@
-#include "DisplayHDMI.hpp"
-#include "../boot/Multiboot2.hpp"
-#include "Font8x8.hpp"
+#include "../../regular_session/drivers/DisplayHDMI.hpp"
+#include "../../regular_session/boot/Multiboot2.hpp"
+#include "../../regular_session/drivers/Font8x8.hpp"
 #include <stdint.h>
 
-#include "../libc/Registry.hpp"
+#include "../../regular_session/libc/Registry.hpp"
 #include "__init__.hpp"
 
 using namespace ShawnOS;

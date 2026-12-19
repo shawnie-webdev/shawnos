@@ -1,4 +1,4 @@
-#include "IDT.hpp"
+#include "../../regular_session/drivers/IDT.hpp"
 
 namespace Drivers::IDT {
 

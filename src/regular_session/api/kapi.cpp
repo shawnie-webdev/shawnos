@@ -1,7 +1,7 @@
 #include "kapi.hpp"
 #include "../drivers/Display.hpp"
-#include "../drivers/Keyboard.hpp"
-#include "../drivers/DiskATA.hpp"
+#include "../../recov_env/drivers/Keyboard.hpp"
+#include "../../recov_env/drivers/DiskATA.hpp"
 
 namespace {
 struct DriverRecord {

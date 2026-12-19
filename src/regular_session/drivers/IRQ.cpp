@@ -1,4 +1,4 @@
-#include "IRQ.hpp"
+#include "../../regular_session/drivers/IRQ.hpp"
 
 namespace Drivers::IRQ {
 

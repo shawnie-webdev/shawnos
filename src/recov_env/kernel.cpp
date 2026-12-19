@@ -1,11 +1,13 @@
-#include "drivers/__init__.hpp"
+#include "./drivers/__init__.hpp"
 #include "./filesystem/VFS.hpp"
 #include "./filesystem/DevFS.hpp"
 #include "./filesystem/FAT32.hpp"
 #include "./libc/Registry.hpp"
 #include "GlobalRegistry.hpp"
-#include "../boot/Multiboot2.hpp"
+#include "./boot/Multiboot2.hpp"
 #include <stdint.h>
+
+#include "RecoveryEnvironment.hpp"
 
 namespace {
     bool validCleanShutdownValue(int value) { return value == 0 || value == 1; }
@@ -33,9 +35,22 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     // Terminal is the text-console layer on top of Display, not a hardware backend.
     ShawnOS::Boot::mapFramebuffer();
 
+    if (!Display::initialize(Display::Backend::Auto))
+        haltKernel();
+    if (!Terminal::initialize())
+        haltKernel();
+
     Terminal::clear();
     Terminal::write("ShawnOS display initialized.\n");
     Terminal::write("Backend: ");
+    Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
+        ? "Framebuffer\n"
+        : "VGA text mode\n");
+    Terminal::write("Resolution: ");
+    Terminal::write(static_cast<int>(Display::getWidth()));
+    Terminal::write("x");
+    Terminal::write(static_cast<int>(Display::getHeight()));
+    Terminal::write("\n");
 
     Terminal::write("IDT initialized.\n");
     Terminal::write("PIC remapped; IRQs masked until registered.\n");
@@ -43,6 +58,7 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         ? "ACPI: initialized.\n"
         : "ACPI: tables or S5 sleep state unavailable.\n");
 
+    Terminal::write("KAPI initialized; built-in display, keyboard, and disk interfaces registered.\n");
     Terminal::write("Initializing VFS, DevFS, and EtcFS...\n");
     if (!VFS::initialize()) {
         Terminal::write("ERROR: VFS initialization failed.\n");
@@ -56,17 +72,15 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
     }
     if (firstBoot) {
-        Terminal::write("First boot detected: halting\n");
+        Terminal::write("First boot detected: HALT\n");
         haltKernel();
     } else {
         Terminal::write("Existing MBR detected; checking root filesystem.\n");
     }
 
     if (Drivers::FAT32::isBlankPartition("/dev/ide0n1p1")) {
-        Terminal::write("Blank root partition detected; halting...\n");
+        Terminal::write("Blank root partition detected; please run regular session...\n");
         haltKernel();
-    } else {
-        Terminal::write("Root partition contains data; filesystem will not be reformatted.\n");
     }
 
     Terminal::write("Mounting root partition from /dev/ide0n1p1...\n");
@@ -102,8 +116,14 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         Terminal::write("Registry configuration loaded (or initialized on first boot).\n");
     }
     Terminal::write("VFS initialized; /etc is persistent on the root partition.\n");
+    int previousCleanShutdown = 1;
+    if (!ShawnOS::dreg.getInt("kernel/clean-shutdown", &previousCleanShutdown))
+        previousCleanShutdown = 1;
 
-    Terminal::write("Entering RECOVERY ENVIRONMENT");
-    // TODO: add some code
 
+
+
+    // TODO: code
+    Terminal::write("Launching RecovEnv");
+    launchRecovEnv();
 }

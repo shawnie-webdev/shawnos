@@ -1,7 +1,7 @@
-#include "Terminal.hpp"
+#include "../../regular_session/drivers/Terminal.hpp"
 #include "Display.hpp"
-#include "../libc/Registry.hpp"
-#include "../libc/String.hpp"
+#include "../../regular_session/libc/Registry.hpp"
+#include "../../regular_session/libc/String.hpp"
 #include <stdint.h>
 
 using namespace ShawnOS;
@@ -63,10 +63,6 @@ namespace {
                                Terminal::TERMINAL_BACKGROUND);
     }
 
-    void drawCursor() {
-        drawAtCursor('_');
-    }
-
     void putCharacter(char character) {
         if (!Display::isInitialized())
             return;
@@ -81,14 +77,12 @@ namespace {
             cursorColumn = 0;
             ++cursorRow;
             scrollIfNeeded();
-            drawCursor();
             return;
         }
 
         if (character == '\r') {
             drawAtCursor(' ');
             cursorColumn = 0;
-            drawCursor();
             return;
         }
 
@@ -103,7 +97,6 @@ namespace {
                 return;
             }
             drawAtCursor(' ');
-            drawCursor();
             return;
         }
 
@@ -133,7 +126,6 @@ namespace {
             scrollIfNeeded();
         }
 
-        drawCursor();
     }
 
     void writeUnsigned(uint32_t number) {
@@ -189,7 +181,6 @@ namespace {
                     eraseCell(x, y);
             }
         }
-        drawCursor();
     }
 
     void eraseLine(int mode) {
@@ -202,7 +193,6 @@ namespace {
                 (mode == 1 && x <= cursorColumn))
                 eraseCell(x, cursorRow);
         }
-        drawCursor();
     }
 
     int parameterOr(const int* params, unsigned int count,
@@ -432,7 +422,6 @@ bool Terminal::setBackgroundColor(int rgb) {
     if (rgb < 0 || static_cast<uint32_t>(rgb) > 0xFFFFFFu)
         return false;
     TERMINAL_BACKGROUND = Color3(static_cast<uint32_t>(rgb));
-    clear();
     return true;
 }
 
@@ -488,7 +477,6 @@ void Terminal::setCursor(int x, int y) {
     drawAtCursor(' ');
     cursorColumn = static_cast<uint32_t>(x);
     cursorRow = static_cast<uint32_t>(y);
-    drawCursor();
 }
 
 void Terminal::clear() {
@@ -498,5 +486,4 @@ void Terminal::clear() {
     Display::clear(Terminal::TERMINAL_BACKGROUND);
     cursorColumn = 0;
     cursorRow = 0;
-    drawCursor();
 }

@@ -1,6 +1,6 @@
-#include "ACPI.hpp"
+#include "../../regular_session/drivers/ACPI.hpp"
 #include "__init__.hpp"
-#include "../libc/Registry.hpp"
+#include "../../regular_session/libc/Registry.hpp"
 
 namespace Drivers {
 namespace ACPI {

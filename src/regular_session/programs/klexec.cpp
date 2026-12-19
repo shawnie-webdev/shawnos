@@ -2,7 +2,7 @@
 #include "../filesystem/VFS.hpp"
 #include "../filesystem/Filesystem.hpp"
 #include "../memory/heap.hpp"
-#include "../drivers/Terminal.hpp"
+#include "../../recov_env/drivers/Terminal.hpp"
 #include "../api/kapi.hpp"
 
 namespace {
