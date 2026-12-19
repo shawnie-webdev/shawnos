@@ -61,14 +61,23 @@ namespace {
 
         for (uint32_t item = 0; item < visibleItems; ++item) {
             const bool selected = item == select;
-            Terminal::setBackgroundColor(selected ? 0xFFFFFF : 0x08661F);
+            Terminal::setBackgroundColor(selected ? 0xFFFFFF : 0x0d2361);
             Terminal::setForegroundColor(selected ? 0x000000 : 0xFFFFFF);
             Terminal::setCursor(static_cast<int>(x), static_cast<int>(y + item));
 
-            const String& option = options[item];
-            for (uint32_t column = 0; column < width; ++column) {
-                Terminal::write(column < option.length() ? option[column] : ' ');
-            }
+            String option;
+            option.append(options[item].c_str());
+            option.pop();
+            Terminal::write(option.c_str());
+        }
+
+        // this part here tries to cover out that weird white thing
+        // its not doing that ig
+        Terminal::setBackgroundColor(0x00FFAA); // changed color to see where it's putting it
+        for (uint32_t cleany = 0; cleany < options.size(); ++cleany) {
+            Terminal::setCursor(static_cast<int>(x+width+1), static_cast<int>(y + cleany));
+            Terminal::setCursor(static_cast<int>(x+width), static_cast<int>(y + cleany));
+            Terminal::write("C");
         }
 
         Terminal::setBackgroundColor(0x08661F);
@@ -92,6 +101,7 @@ namespace {
 
         if (width > columns - x)
             width = columns - x;
+        width = width + 2; // padding
 
         uint32_t select = 0;
         drawList(x, y, options, select, width);
