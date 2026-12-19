@@ -28,7 +28,7 @@ namespace {
         const Color3 headerBackground(0xFFFFFFu);
         const Color3 headerForeground(0x000000u);
         const Color3 separatorColor(0xFFFFFFu);
-        const Color3 footerBackground(0x50605Fu);
+        const Color3 footerBackground(5263615u);
         const Color3 footerForeground(0x000000u);
 
         // Paint the header row directly. Avoid Terminal::setCursor() here:
@@ -68,7 +68,7 @@ namespace {
                                        footerForeground, footerBackground);
         }
 
-        Terminal::setBackgroundColor(0x50605Fu);
+        Terminal::setBackgroundColor(5263615);
         Terminal::setForegroundColor(0x000000u);
     }
 
