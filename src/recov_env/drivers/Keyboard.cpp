@@ -156,6 +156,20 @@ KeyEvent Drivers::Keyboard::readEvent() {
         return { KeyEventType::None, 0 };
     }
 
+    // Treat Enter as one press until its break scancode arrives. This
+    // prevents typematic repeats from activating the next recovery screen.
+    static bool enterPressed = false;
+    if (code == 0x1C) {
+        if (released) {
+            enterPressed = false;
+            return { KeyEventType::None, 0 };
+        }
+        if (enterPressed)
+            return { KeyEventType::None, 0 };
+        enterPressed = true;
+        return { KeyEventType::Character, '\\n' };
+    }
+
     if (released)
         return { KeyEventType::None, 0 };
 
