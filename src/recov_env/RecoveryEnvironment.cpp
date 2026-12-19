@@ -20,30 +20,56 @@ namespace {
     }
 
     void drawHeader(const char* text) {
-        Terminal::setCursor(0, 0);
-        uint32_t cols = Display::getColumns();
+        const uint32_t columns = Display::getColumns();
+        const uint32_t rows = Display::getRows();
+        if (columns == 0 || rows == 0)
+            return;
 
-        Terminal::setBackgroundColor(16777215);
+        const Color3 headerBackground(0xFFFFFFu);
+        const Color3 headerForeground(0x000000u);
+        const Color3 separatorColor(0xFFFFFFu);
+        const Color3 footerBackground(0x50605Fu);
+        const Color3 footerForeground(0x000000u);
 
-        for (uint32_t i = 0; i < cols-1; i++) Terminal::write(" ");
-        Terminal::setCursor( ( cols/2 - strlen(text)/2 )-1, 0);
-        Terminal::write(text);
-        Terminal::setCursor(0, 1);
+        // Paint the header row directly. Avoid Terminal::setCursor() here:
+        // it also draws at the previous cursor position.
+        for (uint32_t x = 0; x < columns; ++x)
+            Display::drawCharacter(x, 0, ' ', headerForeground, headerBackground);
 
-        Terminal::setBackgroundColor(0);
-        for (uint32_t i = 0; i < cols-1; i++) Terminal::write("=");
-        Terminal::write("");
+        const uint32_t textLength = strlen(text);
+        const uint32_t visibleLength = textLength < columns ? textLength : columns;
+        const uint32_t startX = (columns - visibleLength) / 2;
 
-        Terminal::setBackgroundColor(0);
-        Terminal::setForegroundColor(16777215);
+        for (uint32_t i = 0; i < visibleLength; ++i)
+            Display::drawCharacter(startX + i, 0, text[i],
+                                   headerForeground, headerBackground);
 
-        Terminal::setCursor(0, Display::getRows()-1);
-        for (uint32_t i = 0; i < cols-1; i++) Terminal::write(" ");
-        Terminal::setCursor(0, Display::getRows()-1);
-        Terminal::write("[UP/DOWN] - Navigate | [ENTER] - Choose/Exit message                  ");
+        // Draw the separator on the next row, if it exists.
+        if (rows > 1) {
+            for (uint32_t x = 0; x < columns; ++x)
+                Display::drawCharacter(x, 1, '=', separatorColor,
+                                       Color3(0x000000u));
+        }
 
-        Terminal::setBackgroundColor(5263615);
-        Terminal::setForegroundColor(0);
+        // Keep the navigation hint on the bottom row.
+        if (rows > 2) {
+            constexpr char footer[] =
+                "[UP/DOWN] - Navigate | [ENTER] - Choose/Exit message";
+            const uint32_t footerLength = strlen(footer);
+            const uint32_t visibleFooter =
+                footerLength < columns ? footerLength : columns;
+
+            for (uint32_t x = 0; x < columns; ++x)
+                Display::drawCharacter(x, rows - 1, ' ',
+                                       footerForeground, footerBackground);
+
+            for (uint32_t i = 0; i < visibleFooter; ++i)
+                Display::drawCharacter(i, rows - 1, footer[i],
+                                       footerForeground, footerBackground);
+        }
+
+        Terminal::setBackgroundColor(0x50605Fu);
+        Terminal::setForegroundColor(0x000000u);
     }
 
     void drawList(uint32_t x, uint32_t y, const StringList& options,
