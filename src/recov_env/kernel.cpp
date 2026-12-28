@@ -31,7 +31,9 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     if (!ShawnOS::Boot::initialize(magic, multibootAddress))
         haltKernel();
 
-    ShawnOS::Boot::mapFramebuffer();
+    // Framebuffer support is optional. If mapping fails or GRUB did not
+    // provide a usable framebuffer, Display::initialize(Auto) can use VGA.
+    const bool framebufferMapped = ShawnOS::Boot::mapFramebuffer();
 
     // 4. Initialize display
     if (!Display::initialize(Display::Backend::Auto))
@@ -44,6 +46,14 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     Terminal::clear();
     Terminal::write("ShawnOS recovery environment\n");
     Terminal::write("Display initialized.\n");
+    if (framebufferMapped) {
+        Terminal::write("Framebuffer mapped successfully.\n");
+    } else {
+        Terminal::write("Framebuffer unavailable; using VGA fallback if supported.\n");
+    }
+    Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
+        ? "Display backend: Multiboot2 framebuffer.\n"
+        : "Display backend: VGA text mode.\n");
 
     // 6. Initialize ACPI
     const bool acpiReady = Drivers::ACPI::initialize();
