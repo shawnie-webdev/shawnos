@@ -4,6 +4,8 @@
 #include <cstddef> // Guaranteed in freestanding C++
 #include "libc/String.hpp"
 #include "regular_session/libc/Registry.hpp"
+#include "filesystem/VFS.hpp"
+#include "filesystem/Filesystem.hpp"
 
 using namespace ShawnOS;
 using namespace Drivers;
@@ -52,6 +54,9 @@ namespace {
         }
 
         // Keep the navigation hint on the bottom row.
+        Terminal::setBackgroundColor(0x000000);
+        Terminal::setForegroundColor(0xFFFFFF);
+
         if (rows > 2) {
             constexpr char footer[] =
                 "[UP/DOWN] - Navigate | [ENTER] - Choose/Exit message";
@@ -265,20 +270,29 @@ namespace {
     void showFS() {
         Terminal::setBackgroundColor(5263615);
         Terminal::setForegroundColor(0);
-        Terminal::clear();
 
         Terminal::clear();
-        drawHeader("Recovery/Filesystem");
+        drawHeader("Recovery/Filesystem ");
 
         String optionsClean;
         optionsClean.append(" Return / im just a placeholder");
-        const StringList options = optionsClean.split("/");
 
-        Terminal::clear();
-        drawHeader("Recovery/");
+        FsDirectoryEntry entries[32];
+        uint32_t count = 0;
 
+        if (!VFS::listDirectory("/dev", entries, 32, &count)) {
+            errormsg("VFS device list ERROR", "VFS could not list directory");
+            return;
+        }
+
+        for (uint16_t i = 0; i < count; ++i) {
+            optionsClean.append(entries[i].name);
+            optionsClean.append(" \\\\ ");
+        }
+
+        StringList options = optionsClean.split(" \\\\ ");
         Terminal::setCursor(2, 4);
-        Terminal::write("Select a device here:");
+        Terminal::write("Select a device here: ");
         switch (optionMenu(2, 5, options)) {
             default:
                 break;
