@@ -75,8 +75,10 @@ bool initialize(uint32_t magic, uint32_t infoAddress) {
         return false;
 
     bootInfo = info;
-    return fb.width != 0 && fb.height != 0 &&
-           fb.pitch != 0 && fb.physicalAddress != 0;
+    // A framebuffer is optional: recovery can still use VGA text mode.
+    // Keep the validated Multiboot2 information even when no framebuffer
+    // tag was supplied, so Display::initialize(Auto) can select its fallback.
+    return true;
 }
 
 const Info* information() {
