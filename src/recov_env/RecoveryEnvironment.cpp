@@ -275,7 +275,6 @@ namespace {
         drawHeader("Recovery/Filesystem ");
 
         String optionsClean;
-        optionsClean.append(" Return / im just a placeholder");
 
         FsDirectoryEntry entries[32];
         uint32_t count = 0;
@@ -289,14 +288,29 @@ namespace {
             optionsClean.append(entries[i].name);
             optionsClean.append(" \\\\ ");
         }
-
+        optionsClean.append("Return                     ");
         StringList options = optionsClean.split(" \\\\ ");
         Terminal::setCursor(2, 4);
-        Terminal::write("Select a device here: ");
-        switch (optionMenu(2, 5, options)) {
-            default:
-                break;
-        }
+        Terminal::write("Select a device here: (note: partitions do not show up here)");
+        int selected = optionMenu(2, 5, options);
+
+        if (selected == 0) {return; }
+        String device = options[selected];
+
+        Terminal::setBackgroundColor(5263615);
+        Terminal::setForegroundColor(0);
+
+        String header("Recovery/Filesystem/");
+        header.append(device.c_str());
+        drawHeader(header.c_str());
+
+        Terminal::setCursor(2, 4);
+        Terminal::write("What do we do with this device?");
+        String optionsClean2;
+        optionsClean2.append("Dump driver metadata /Clean & Repair/Return");
+        StringList options2 = optionsClean2.split("/");
+        int selected2 = optionMenu(2, 5, options2);
+        return;
     }
 
     void showHomepage() {
@@ -331,6 +345,8 @@ namespace {
 }
 
 void launchRecovEnv() {
+    Terminal::setFontSize(2);
+
     Terminal::setBackgroundColor(5263615);
     Terminal::setForegroundColor(0);
     Terminal::clear();
