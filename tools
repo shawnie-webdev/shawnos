@@ -127,7 +127,8 @@ link_recovery() {
             -fno-tree-vectorize -fno-tree-slp-vectorize -std=gnu11 \
             -ffreestanding -fno-pie -fno-pic -fno-stack-protector \
             -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-            -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
+            -g -O0 \
+            -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
             -c "$file" -o "$obj"
         objects+=("$obj")
     done < <(find src/recov_env -type f -name "*.c" -print0 | sort -z)
@@ -142,7 +143,8 @@ link_recovery() {
             -ffreestanding -fno-pie -fno-pic -fno-exceptions -fno-rtti \
             -fno-stack-protector -fno-use-cxa-atexit -fno-threadsafe-statics \
             -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-            -O2 -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
+            -g -O0 \
+            -Isrc/recov_env -Isrc -Isrc/recov_env/drivers \
             -c "$file" -o "$obj"
         objects+=("$obj")
     done < <(find src/recov_env -type f -name "*.cpp" -print0 | sort -z)
@@ -204,6 +206,10 @@ run_qemu() {
         -cdrom build/shawnos.iso
         -m 128M
         -boot d
+        -D qemu.log \
+        -d int,guest_errors,cpu_reset \
+        -monitor stdio \
+        -s -S -no-reboot -no-shutdown
     )
 
     # Optional primary-master IDE disk for ATA-PIO / FAT32 testing.

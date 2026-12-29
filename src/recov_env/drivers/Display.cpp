@@ -1,6 +1,7 @@
 #include "../../regular_session/drivers/Display.hpp"
 #include "../../regular_session/libc/Registry.hpp"
 #include <stdint.h>
+#include <algorithm>
 
 namespace {
 constexpr uint32_t VGA_COLUMNS = 80;
@@ -157,16 +158,21 @@ uint32_t Display::getHeight() {
 
 uint32_t Display::getColumns() {
     return activeBackend == Backend::Framebuffer
-        ? DisplayHDMI::getWidth() / Display::getCellWidth() : VGA_COLUMNS;
+        ? DisplayHDMI::getWidth() / std::max(Display::getCellWidth(), 1u) : VGA_COLUMNS;
 }
 
 uint32_t Display::getRows() {
     return activeBackend == Backend::Framebuffer
-        ? DisplayHDMI::getHeight() / Display::getCellHeight() : VGA_ROWS;
+        ? DisplayHDMI::getHeight() / std::max(Display::getCellHeight(), 1u) : VGA_ROWS;
 }
 
-uint32_t Display::getCellWidth() { return activeBackend == Backend::Framebuffer ? 8u * textScaleX : VGA_CELL_WIDTH; }
-uint32_t Display::getCellHeight() { return activeBackend == Backend::Framebuffer ? 8u * textScaleY : VGA_CELL_HEIGHT; }
+uint32_t Display::getCellWidth() {
+    return activeBackend == Backend::Framebuffer ? 8u * textScaleX : VGA_CELL_WIDTH;
+}
+uint32_t Display::getCellHeight() {
+    return activeBackend == Backend::Framebuffer ? 8u * textScaleY : VGA_CELL_HEIGHT;
+}
+
 bool Display::setTextScale(uint8_t sx, uint8_t sy) {
     if (sx < 1 || sx > 4 || sy < 1 || sy > 4) return false;
     if (activeBackend == Backend::VGATextMode && (sx != 1 || sy != 1)) return false;
