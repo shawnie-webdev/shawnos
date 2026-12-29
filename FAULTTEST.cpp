@@ -7,12 +7,12 @@ extern "C" void KLE_Print(const char*);
 
 namespace {
 
-    constexpr uintptr_t FAULT_ADDRESS = 0xDEADB000u;
+    constexpr uintptr_t FAULT_ADDRESS = 0xDEAD;
 
     void triggerReadFault() {
         KLE_Print("[FAULTTEST] Attempting unmapped memory read...\n");
 
-        volatile uint32_t* badPtr =
+        volatile uint32_t* badPtr = 0xDEAD7E57;
             reinterpret_cast<volatile uint32_t*>(FAULT_ADDRESS);
 
         volatile uint32_t value = *badPtr;
