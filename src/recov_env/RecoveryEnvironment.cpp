@@ -77,45 +77,44 @@ namespace {
         Terminal::setForegroundColor(0x000000u);
     }
 
-    void drawList(uint32_t x, uint32_t y, const StringList& options,
-                  uint32_t select, uint32_t width) {
+    void drawListRow(uint32_t x, uint32_t y, const StringList& options,
+                      uint32_t item, uint32_t select, uint32_t width) {
         const uint32_t rows = Display::getRows();
         const uint32_t columns = Display::getColumns();
-        if (x >= columns || y >= rows)
+
+        if (item >= options.size() || x >= columns || y + item >= rows)
             return;
 
         if (width > columns - x)
             width = columns - x;
 
+        const bool selected = item == select;
+        const Color3 background(selected ? 0xFFFFFFu : 0x0d2361u);
+        const Color3 foreground(selected ? 0x000000u : 0xFFFFFFu);
+        const String& option = options[item];
+
+        // Draw directly to the display. Terminal::setCursor() paints at its
+        // previous cursor position, which creates extra framebuffer writes
+        // when a menu row is redrawn.
+        for (uint32_t column = 0; column < width; ++column) {
+            const char character =
+                column < option.length() ? option[column] : ' ';
+            Display::drawCharacter(x + column, y + item, character,
+                                   foreground, background);
+        }
+    }
+
+    void drawList(uint32_t x, uint32_t y, const StringList& options,
+                  uint32_t select, uint32_t width) {
+        const uint32_t rows = Display::getRows();
+        if (x >= Display::getColumns() || y >= rows)
+            return;
+
         const uint32_t visibleItems =
             options.size() < rows - y ? options.size() : rows - y;
 
-        for (uint32_t item = 0; item < visibleItems; ++item) {
-            const bool selected = item == select;
-
-            Terminal::setBackgroundColor(selected ? 0xFFFFFF : 0x0d2361);
-            Terminal::setForegroundColor(selected ? 0x000000 : 0xFFFFFF);
-            Terminal::setCursor(x, y + item);
-
-            const String& option = options[item];
-
-            for (uint32_t column = 0; column < width; ++column) {
-                if (column < option.length()) {
-                    Terminal::write(option[column]);
-                } else {
-                    Terminal::write(' ');
-                }
-            }
-        }
-
-        Terminal::setBackgroundColor(0x0d2361);
-        for (uint32_t cleany = 0; cleany < options.size(); ++cleany) {
-            if (cleany == select) { continue; }
-
-            Terminal::setCursor(static_cast<int>(x+width+1), static_cast<int>(y + cleany));
-            Terminal::setCursor(static_cast<int>(x+width), static_cast<int>(y + cleany));
-            Terminal::write(" ");
-        }
+        for (uint32_t item = 0; item < visibleItems; ++item)
+            drawListRow(x, y, options, item, select, width);
 
         Terminal::setBackgroundColor(0x08661F);
         Terminal::setForegroundColor(0xFFFFFF);
@@ -243,15 +242,21 @@ namespace {
 
             switch (event.type) {
                 case KeyEventType::ArrowDown:
-                    if (select + 1 < options.size())
+                    if (select + 1 < options.size()) {
+                        const uint32_t previous = select;
                         ++select;
-                    drawList(x, y, options, select, width);
+                        drawListRow(x, y, options, previous, select, width);
+                        drawListRow(x, y, options, select, select, width);
+                    }
                     break;
 
                 case KeyEventType::ArrowUp:
-                    if (select > 0)
+                    if (select > 0) {
+                        const uint32_t previous = select;
                         --select;
-                    drawList(x, y, options, select, width);
+                        drawListRow(x, y, options, previous, select, width);
+                        drawListRow(x, y, options, select, select, width);
+                    }
                     break;
 
                 case KeyEventType::Character:
@@ -320,7 +325,6 @@ namespace {
 
         // Keep returning to the menu without growing the kernel stack.
         while (true) {
-            Terminal::clear();
             Terminal::setBackgroundColor(5263615);
             Terminal::setForegroundColor(0);
             Terminal::clear();
