@@ -34,12 +34,17 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
     if (!ShawnOS::Boot::initialize(magic, multibootAddress))
         haltKernel();
 
+    // VMM allocates page tables through PMM, so initialize the physical
+    // allocator while paging is still disabled.
+    if (!PMM::initialize(multibootAddress))
+        haltKernel();
+
     if (!VMM::initialize())
         haltKernel();
 
-    // Initialize the selected display backend before writing to the terminal.
-    // Terminal is the text-console layer on top of Display, not a hardware backend.
-    ShawnOS::Boot::mapFramebuffer();
+    // Map the high physical framebuffer before Display attempts to access it.
+    // VGA remains available as the fallback when no framebuffer is provided.
+    const bool framebufferMapped = ShawnOS::Boot::mapFramebuffer();
 
     if (!Display::initialize(Display::Backend::Auto))
         haltKernel();
@@ -47,6 +52,8 @@ extern "C" void kernel_entry(uint32_t magic, uint32_t multibootAddress) {
         haltKernel();
 
     Terminal::clear();
+    if (!framebufferMapped)
+        Terminal::write("WARNING: framebuffer unavailable; using display fallback.\n");
     Terminal::write("ShawnOS display initialized.\n");
     Terminal::write("Backend: ");
     Terminal::write(Display::getBackend() == Display::Backend::Framebuffer
