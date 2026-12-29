@@ -1,4 +1,5 @@
 #include "Multiboot2.hpp"
+#include "../memory/vmm.hpp"
 
 namespace ShawnOS::Boot {
 namespace {
@@ -107,12 +108,30 @@ bool mapFramebuffer() {
         bytes > 0x100000000ull - fb.physicalAddress)
         return false;
 
-    // Direct physical access: valid when paging is disabled
-    // and the framebuffer is addressable in the current mode.
-    fb.pixels = reinterpret_cast<volatile uint8_t*>(
-        static_cast<uint32_t>(fb.physicalAddress)
-    );
+    const uint32_t physical = static_cast<uint32_t>(fb.physicalAddress);
+    const uint32_t pageBase = physical & ~0xFFFu;
+    const uint32_t offset = physical & 0xFFFu;
+    const uint64_t span = static_cast<uint64_t>(offset) + bytes;
+    const uint64_t rounded = (span + 0xFFFu) & ~0xFFFull;
 
+    if (rounded == 0 || rounded > 0xFFFFFFFFull)
+        return false;
+
+    // The first 128 MiB is already identity-mapped by VMM::initialize().
+    // Framebuffers commonly live above that range (e.g. 0xFD000000).
+    const uint64_t pageEnd = static_cast<uint64_t>(pageBase) + rounded;
+    if (pageBase >= VMM::IDENTITY_MAP_LIMIT ||
+        pageEnd > VMM::IDENTITY_MAP_LIMIT) {
+        if (pageEnd > 0x100000000ull ||
+            !VMM::mapRange(pageBase, pageBase,
+                           static_cast<uint32_t>(rounded),
+                           VMM::PAGE_WRITABLE |
+                           VMM::PAGE_CACHE_DISABLE |
+                           VMM::PAGE_WRITE_THROUGH))
+            return false;
+    }
+
+    fb.pixels = reinterpret_cast<volatile uint8_t*>(physical);
     return true;
 }
 }
