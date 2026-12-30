@@ -246,7 +246,33 @@ void DisplayHDMI::drawText(
 }
 
 void DisplayHDMI::clear(Color3 color) {
-    fillRect(0, 0, framebufferWidth, framebufferHeight, color);
+    if (!displayReady || !framebufferAddress)
+        return;
+
+    // Convert the RGB color to the framebuffer's pixel format once.
+    const uint32_t packed = packColor(color);
+    const uint8_t pixel0 = static_cast<uint8_t>(packed & 0xFFu);
+    const uint8_t pixel1 = static_cast<uint8_t>((packed >> 8u) & 0xFFu);
+    const uint8_t pixel2 = static_cast<uint8_t>((packed >> 16u) & 0xFFu);
+    const uint8_t pixel3 = static_cast<uint8_t>((packed >> 24u) & 0xFFu);
+
+    // Use the real pitch for each row; it may include padding.
+    for (uint32_t y = 0; y < framebufferHeight; ++y) {
+        volatile uint8_t* row =
+            framebufferAddress + static_cast<uint64_t>(y) * framebufferPitch;
+
+        for (uint32_t x = 0; x < framebufferWidth; ++x) {
+            volatile uint8_t* pixel =
+                row + static_cast<uint64_t>(x) * bytesPerPixel;
+
+            pixel[0] = pixel0;
+            pixel[1] = pixel1;
+            pixel[2] = pixel2;
+
+            if (bytesPerPixel == 4)
+                pixel[3] = pixel3;
+        }
+    }
 }
 
 void DisplayHDMI::scrollUp(uint32_t pixelRows, Color3 background) {
