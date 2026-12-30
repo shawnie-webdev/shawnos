@@ -196,7 +196,7 @@ void Display::drawCharacter(uint32_t x, uint32_t y, char character,
     if (activeBackend == Backend::Framebuffer) {
         DisplayHDMI::drawCharacter(
             static_cast<int>(x * getCellWidth()), static_cast<int>(y * getCellHeight()),
-            character, foreground, background, textScaleX, textScaleY);
+            character, foreground, background, 2, 2);
         return;
     }
 

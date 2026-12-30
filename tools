@@ -46,7 +46,7 @@ link_kernel() {
             -fno-stack-protector \
             -fno-builtin \
             -fno-unwind-tables -fno-asynchronous-unwind-tables \
-            -O2 \
+            -g -O2 \
             -Isrc/regular_session -Isrc -Isrc/regular_session/drivers \
             -c "$file" -o "$obj"
 
@@ -71,7 +71,7 @@ link_kernel() {
             -fno-use-cxa-atexit -fno-threadsafe-statics \
             -fno-builtin \
             -fno-unwind-tables -fno-asynchronous-unwind-tables \
-            -O2 \
+            -g -O2 \
             -Isrc/regular_session -Isrc -Isrc/regular_session/drivers \
             -c "$file" -o "$obj"
 
@@ -209,7 +209,7 @@ run_qemu() {
         -D qemu.log \
         -d int,guest_errors,cpu_reset \
         -monitor stdio \
-        -s -S -no-reboot -no-shutdown
+        -s -S
     )
 
     # Optional primary-master IDE disk for ATA-PIO / FAT32 testing.

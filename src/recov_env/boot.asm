@@ -4,6 +4,9 @@ BITS 32
 section .multiboot
 align 8
 
+extern __bss_start
+extern __bss_end
+
 header_start:
     dd 0xE85250D6
     dd 0
@@ -36,6 +39,13 @@ _start:
     ; Preserve the Multiboot2 values before using EAX for segment setup.
     mov [boot_magic], eax
     mov [boot_info], ebx
+
+    ; Zero BSS.
+    mov edi, __bss_start
+    mov ecx, __bss_end
+    sub ecx, edi
+    xor eax, eax
+    rep stosb
 
     ; Do not depend on the temporary GDT supplied by the bootloader.
     lgdt [gdt_descriptor]
