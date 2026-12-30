@@ -36,16 +36,9 @@ _start:
     cli
     cld
 
-    ; Preserve the Multiboot2 values before using EAX for segment setup.
-    mov [boot_magic], eax
-    mov [boot_info], ebx
-
-    ; Zero BSS.
-    mov edi, __bss_start
-    mov ecx, __bss_end
-    sub ecx, edi
-    xor eax, eax
-    rep stosb
+    ; Preserve Multiboot2 arguments in registers outside the BSS region.
+    mov esi, eax
+    mov edx, ebx
 
     ; Do not depend on the temporary GDT supplied by the bootloader.
     lgdt [gdt_descriptor]
@@ -58,6 +51,17 @@ _start:
     mov fs, ax
     mov gs, ax
     mov ss, ax
+
+    ; Zero BSS after loading a known flat data segment.
+    xor eax, eax
+    mov edi, __bss_start
+    mov ecx, __bss_end
+    sub ecx, edi
+    rep stosb
+
+    ; Restore Multiboot2 arguments after clearing BSS.
+    mov [boot_magic], esi
+    mov [boot_info], edx
 
     ; Set up the kernel stack.
     mov esp, stack_top
